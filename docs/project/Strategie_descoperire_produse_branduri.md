@@ -1,242 +1,255 @@
 # Strategie — descoperirea produselor noi ale brandurilor din catalog
 
-**Stare:** PROPOSED — document de proiectare, 2026-12-22. Nu autorizează cod, schemă, migrare sau
-scraping pe date reale; fiecare etapă de mai jos cere aprobare separată.
+**Stare:** PROPOSED, revizia 2 — 2026-12-22. Nu autorizează cod, schemă, migrare sau scraping pe date
+reale; fiecare etapă cere aprobare separată.
 **Proprietar:** proprietarul SCAN-PROD.
-**Magazin țintă inițial:** panoucomanda.ro (WooCommerce). Strategia rămâne valabilă pentru orice alt
-magazin propriu configurat ca sursă `own`.
+**Magazin țintă inițial:** panoucomanda.ro (WooCommerce). Strategia rămâne valabilă pentru orice magazin
+propriu configurat ca sursă `own`.
 **Relații:** `README.md` (fluxul existent), `AGENTS.md` (reguli), `Profil_adoptare_CAPINA.md`.
 **Documente de detaliu:** [Analiză arhitectură](Analiza_arhitectura_pentru_descoperire.md) ·
+[Analiza datelor existente](Analiza_date_existente_2026-12-22.md) ·
 [Specificație relații](Specificatie_relatii_brand_categorie.md) ·
-[Specificație CSV WooCommerce](Specificatie_CSV_WooCommerce.md) ·
-[Analiza datelor existente](Analiza_date_existente_2026-12-22.md)
+[Specificație CSV WooCommerce](Specificatie_CSV_WooCommerce.md)
 
-> **Actualizare 2026-12-22, după analiza datelor:** categoria lipsește la toate produsele scanate, iar brandul
-> extras e uneori greșit. De aceea încadrarea se face prin **legarea directă a categoriei proprii de URL-urile
-> de categorie ale fiecărui site** (§3.3), brandul se stabilește prin **dicționarul brandurilor proprii**
-> (§3.4), iar fiecare site trece printr-un **audit de sursă** înainte de descoperire. Detalii în
-> [Analiza datelor existente](Analiza_date_existente_2026-12-22.md) §3.
+**Ce s-a schimbat față de revizia 1:** analiza datelor a arătat că produsele scanate nu au categorie și că
+brandul extras e uneori greșit. Revizia 2 încadrează produsele **după pagina de categorie din care au fost
+descoperite**, stabilește brandul **după dicționarul brandurilor proprii**, recunoaște același produs
+**după brand + cod de model** și introduce un **audit de sursă** obligatoriu înainte de descoperire.
 
 ---
 
 ## 1. Problema
 
-Magazinul are **produse**, **categorii** și **branduri**. Brandurile pe care le vindem au mai multe produse
-decât avem pe site. Vrem să le descoperim pe cele care lipsesc, dar **nu pe toate**. Vrem doar:
+Magazinul are **produse**, **categorii** și **branduri**. Brandurile vândute au mai multe produse decât
+avem pe site. Vrem să le descoperim pe cele care lipsesc, dar **nu pe toate**, ci doar:
 
-1. produsele care intră în **categoriile pe care le avem deja**, pentru brandurile vândute în acele categorii;
-2. produsele **uzuale**, adică cele care apar și pe alte site-uri din domeniul categoriei respective.
+1. produsele care intră în **categoriile existente**, pentru brandurile vândute în acele categorii;
+2. produsele **uzuale**, adică cele care apar și pe alte site-uri din domeniul categoriei.
 
-Rezultatul final este o listă revizuită de produse noi, fiecare cu brand și categorie existentă, pe care o
-încărcăm pe site: întâi prin export CSV, ulterior printr-o încărcare automată.
+Rezultatul este o listă revizuită de produse noi, fiecare cu brand și categorie existentă, încărcată pe
+site întâi prin export CSV, ulterior automat.
 
-## 2. Concepte și reguli de bază
+## 2. Concepte și reguli
 
 | Concept | Definiție |
 | --- | --- |
-| **Catalog propriu** | Produsele, categoriile și brandurile magazinului (sursa `own`). Este referința pentru tot ce urmează. |
-| **Relația brand–categorie** | Perechile (brand, categorie) existente în catalogul propriu: brandul B este vândut în categoria C dacă există cel puțin un produs propriu B în C. Aceasta este **matricea permisă**. |
-| **Site din domeniu** | Un site extern (sursa `competitor`) relevant pentru una sau mai multe categorii. Un site poate fi relevant pentru o categorie și irelevant pentru alta. |
-| **Apariție** | Un produs găsit pe un site extern (URL, titlu, brand, cod, preț, categorie de pe acel site, data). Corespunde unui rând din `competitor_products`. |
-| **Candidat** | Un produs unic al unui brand, rezultat din gruparea aparițiilor de pe mai multe site-uri. Un candidat are una sau mai multe apariții. |
-| **Uzanță** | Pe câte site-uri distincte din domeniul categoriei apare un candidat. Este criteriul principal de selecție. |
+| **Catalog propriu** | Produsele, categoriile și brandurile magazinului (sursa `own`). Referința pentru tot ce urmează. |
+| **Dicționarul de branduri** | Brandurile din catalogul propriu, cu variantele lor de scriere (alias-uri). Doar aceste branduri intră în descoperire. |
+| **Matricea brand–categorie** | Perechile (brand, categorie) din catalogul propriu, ajustabile de operator. Brandul B se extinde doar în categoriile C din matrice. |
+| **Site din domeniu** | Un site extern (sursa `competitor`), relevant pentru una sau mai multe categorii. |
+| **Pagină-țintă** | Un URL de categorie (sau de brand) de pe un site din domeniu, legat de o categorie proprie. Produsele descoperite de acolo primesc categoria proprie. |
+| **Apariție** | Un produs găsit pe un site din domeniu: URL, titlu, brand, cod de model, preț, data. Un rând în `competitor_products`. |
+| **Candidat** | Un produs unic al unui brand, rezultat din gruparea aparițiilor de pe mai multe site-uri. |
+| **Uzanță** | Pe câte site-uri distincte din domeniul categoriei apare un candidat. Criteriul principal de selecție. |
 
-**Reguli (propuse, de confirmat de proprietar):**
+**Reguli (de confirmat de proprietar):**
 
-- **R1. Doar categorii existente.** Un candidat se încadrează numai într-o categorie existentă. Nu se creează
-  categorii noi automat. Candidații care nu se potrivesc niciunei categorii rămân „fără categorie” și nu
-  se exportă.
-- **R2. Doar perechi permise.** Un candidat (brand B, categorie C) este eligibil numai dacă perechea (B, C) se
-  află în matricea permisă. Un brand cu multe produse descoperite nu aduce produse în categorii în care nu
-  îl vindem.
-- **R3. Doar produse care lipsesc.** Un candidat care se potrivește cu un produs propriu existent (după
-  cod, apoi după titlu) nu este produs nou. Se poate marca drept „existent”, ca informație de preț.
-- **R4. Uzanță minimă.** Un candidat devine propus doar dacă apare pe cel puțin **N site-uri distincte** din
-  domeniul categoriei. N este configurabil per categorie; valoarea inițială propusă este **2**.
-- **R5. Decizia este umană.** Nimic nu ajunge pe site fără aprobarea unui operator, produs cu produs sau
-  în lot.
+- **R1. Doar categorii existente.** Nu se creează categorii automat.
+- **R2. Doar perechi din matrice.** Un brand cu multe produse descoperite nu aduce produse în categorii în
+  care nu îl vindem.
+- **R3. Doar produse care lipsesc.** Un candidat recunoscut ca produs propriu nu e nou.
+- **R4. Uzanță minimă.** Candidatul e propus doar dacă apare pe cel puțin **N site-uri distincte** ale
+  categoriei. Valoarea inițială este **N = 2**, configurabilă pe categorie.
+- **R5. Doar surse auditate.** Un site intră în descoperire numai după ce auditul de sursă (§3.3) e aprobat.
+- **R6. Decizia e umană.** Nimic nu ajunge pe site fără aprobarea operatorului.
 
-## 3. Fluxul propus
+## 3. Fluxul
 
 ```text
- [1] Catalog propriu ──► [2] Matricea brand–categorie
-                                   │
- [3] Site-uri din domeniu pe categorii + maparea categoriilor externe
-                                   │
-                                   ▼
- [4] Descoperire: pentru fiecare pereche permisă (B, C), caută produsele lui B pe site-urile lui C
-                                   │  apariții
-                                   ▼
- [5] Consolidare: apariții ─► candidați (grupare după brand + cod / titlu normalizat)
-                                   │
-                                   ▼
- [6] Filtrare: R1 categorie, R2 pereche permisă, R3 lipsește din catalog, R4 uzanță ≥ N
-                                   │  candidați propuși, ordonați după uzanță
-                                   ▼
- [7] Revizuire operator: aprobă / respinge / amână; completează datele lipsă
-                                   │  produse aprobate
-                                   ▼
- [8] Export CSV WooCommerce (ciorne)  ──►  ulterior: [9] încărcare automată
+ [1] Catalog propriu (CSV WooCommerce) ─► [2] Dicționar de branduri + matrice brand–categorie
+                                                     │
+ [3] Site-uri din domeniu: audit de sursă + pagini-țintă legate de categoriile proprii
+                                                     │
+                                                     ▼
+ [4] Descoperire: pentru fiecare categorie C, parcurge paginile-țintă ale fiecărui site;
+     păstrează produsele ale căror branduri sunt în matrice pentru C
+                                                     │  apariții (cu categoria C și brandul din dicționar)
+                                                     ▼
+ [5] Consolidare: apariții ─► candidați (GTIN → brand + MPN → brand + cod de model)
+                                                     │
+                                                     ▼
+ [6] Filtrare R1–R4 și ordonare după uzanță
+                                                     │  candidați propuși
+                                                     ▼
+ [7] Revizuire operator ─► [8] Export CSV WooCommerce (ciorne) ─► ulterior [9] încărcare automată
 ```
 
-### 3.1. Pasul 1 — catalogul propriu
+### 3.1. Catalogul propriu
 
-- Sursa propusă pentru început: **exportul CSV de produse din WooCommerce**, importat prin importul CSV
-  existent, cu maparea coloanelor. Câmpurile necesare: ID/SKU, titlu, brand, categorie sau categorii,
-  cod producător, GTIN/EAN (dacă există), preț, stare.
-- Magazinul se înregistrează ca sursă `own` separată (de exemplu `panoucomanda.ro`), distinctă de sursa
-  `own` existentă (pompesubmersibileprofesionale.ro).
-- Catalogul propriu se reîmprospătează la fiecare rulare, ca matricea să reflecte situația curentă.
-- **De decis:** unde se ține brandul în WooCommerce (atribut `pa_brand`, taxonomie de brand sau meta) și
-  dacă un produs poate avea mai multe categorii (în WooCommerce da; propunerea este să conteze toate).
+- Sursa: exportul CSV de produse din WooCommerce (Produse → Export), importat cu maparea coloanelor.
+  Formatul este descris în [Specificație CSV](Specificatie_CSV_WooCommerce.md) §2.
+- panoucomanda.ro se înregistrează ca sursă `own` nouă, separată de pompesubmersibileprofesionale.ro.
+- Categoriile se importă **ierarhic și multiple**, ca în WooCommerce (câmpul actual `categorie`, un singur
+  text de 120 de caractere, nu ajunge).
+- Catalogul se reimportă înaintea fiecărei rulări.
 
-### 3.2. Pasul 2 — matricea brand–categorie
+### 3.2. Dicționarul de branduri și matricea
 
-- Se calculează automat din catalogul propriu: (brand, categorie, număr de produse proprii).
-- Operatorul o poate ajusta:
-  - **exclude** o pereche (vindem accidental un singur produs, nu vrem extindere);
-  - **adaugă** o pereche (vrem să extindem un brand într-o categorie existentă în care încă nu are produse).
-- Fiecare pereche are o stare `activ` / `exclus` și, opțional, un plafon de produse noi pe rulare.
+- Brandurile catalogului propriu sunt referința. Variantele de scriere („IBO”, „IBO POLONIA”, „IPRO
+  PROFESSIONAL IBO POLONIA”) se leagă de același brand prin alias-uri propuse automat și confirmate de
+  operator ([Specificație relații](Specificatie_relatii_brand_categorie.md) §2).
+- Matricea se calculează din catalog: (brand, categorie, număr de produse proprii). Operatorul poate
+  exclude o pereche sau adăuga una nouă, pentru extindere intenționată. Opțional, un plafon de propuneri
+  pe rulare.
 
-### 3.3. Pasul 3 — site-urile din domeniu și maparea categoriilor
+### 3.3. Site-urile din domeniu: audit și pagini-țintă
 
-- Fiecare categorie proprie are lista ei de site-uri din domeniu (relație categorie ↔ site). Un site se
-  adaugă o singură dată ca sursă `competitor` și se leagă de una sau mai multe categorii.
-- Pentru fiecare site se configurează **cum se caută un brand**, în ordinea preferinței:
-  1. pagina de brand a site-ului (de exemplu `/brand/<slug>/`), dacă există;
-  2. pagina de categorie a site-ului (`discover_category_product_urls_v2`, care acceptă `url_filter`),
-     cu filtrarea după brand la extragere, pentru că funcția nu filtrează acum după brand;
-  3. sitemap-ul de produse cu filtru de URL (`fetch_sitemap_urls` + `url_filter`);
-  4. căutarea site-ului (`?s=<brand>`), ultima variantă, cu volum limitat.
-- **Varianta principală (după analiza datelor):** fiecare categorie proprie se leagă de unul sau mai multe
-  URL-uri de categorie pe fiecare site. Produsele descoperite pornind de la acele pagini primesc direct
-  categoria proprie, fără mapare de text.
-- **Maparea categoriilor externe** (varianta secundară, pentru site-urile scanate prin sitemap): textul de categorie de pe fiecare site (de exemplu „Pompe submersibile
-  > Pompe de puț”) se leagă manual de o categorie proprie. Fără mapare, apariția rămâne neîncadrată.
-  Maparea se face o dată și se refolosește la rulările următoare.
+**Auditul de sursă (obligatoriu, R5).** Pentru fiecare site nou:
 
-### 3.4. Pasul 4 — descoperirea
+1. se testează 5–10 pagini de produs (`test_scrape_url`, `diagnose_product_metadata`);
+2. se verifică faptul că brandul extras e real, nu numele site-ului sau o valoare fixă din temă;
+3. se verifică faptul că paginile detectate sunt de produs, nu de categorie;
+4. se notează ce date structurate oferă site-ul (JSON-LD `Product`, `brand`, `mpn`, `gtin`,
+   `BreadcrumbList`);
+5. se stabilește politica de acces: `robots.txt` respectat, pauză între cereri, volum maxim;
+6. rezultatul: `aprobat` sau `de corectat`, cu data și observațiile.
 
-- Pentru fiecare pereche permisă (B, C) se rulează căutarea lui B pe site-urile lui C, cu configurația de
-  scraping existentă: întârziere, reîncercări, timeout, blocarea resurselor.
-- Pentru fiecare pagină de produs se extrag câmpurile existente: SKU, titlu, preț, brand, descriere,
-  categorie. Se extrag cu prioritate **datele structurate** (JSON-LD `Product`: `brand`, `mpn`, `gtin`,
-  `sku`). `_extract_structured` citește deja JSON-LD și microdata; extragerea lui `mpn` și `gtin` trebuie
-  adăugată. Aceste date dau un cod stabil pentru consolidare.
-- **Câmpuri noi necesare la apariție:** `mpn` (cod producător), `gtin`, `discovery_run_id` și perechea
-  (brand, categorie) care a declanșat căutarea.
-- Brandul se stabilește prin dicționarul brandurilor proprii: JSON-LD `brand`, apoi alias-urile găsite în
-  titlu, apoi selectorul (respins dacă e numele site-ului sau o valoare fixă pe tot site-ul).
-- Se păstrează doar aparițiile al căror brand corespunde brandului căutat.
-  Celelalte se ignoră, fiind zgomot de căutare.
-- **Politică de acces** (recomandare, de confirmat): pentru descoperire, `respect_robots = true` (acum
-  implicit `false`), un volum mic pe site și o pauză între cereri. Se descoperă doar pagini publice de
-  produs.
+Analiza datelor existente arată de ce e necesar: pe două site-uri brandul extras era greșit, iar unul a
+scanat pagini de categorie în loc de produse.
 
-### 3.5. Pasul 5 — consolidarea în candidați
+**Paginile-țintă (varianta principală de încadrare).** Pentru fiecare categorie proprie C și fiecare site,
+operatorul indică unul sau mai multe URL-uri de categorie de pe acel site care corespund lui C. Se face o
+singură dată și se verifică ușor vizual. Opțional se pot adăuga pagini de brand (`/brand/<slug>/`), legate
+tot de C.
 
-Gruparea aparițiilor de pe site-uri diferite care reprezintă același produs, în ordinea încrederii:
+**Variante secundare**, pentru site-urile fără pagini de categorie potrivite:
 
-1. **GTIN** identic, cel mai sigur;
-2. **brand + MPN** normalizat (fără spații, cratime sau majuscule);
-3. **brand + titlu normalizat**, prin motorul de potrivire existent (`scoring_engine`, `matching_rules`),
-   cu scor peste prag și confirmare umană pentru scorurile de graniță.
+- sitemap-ul de produse cu filtru de URL, cu încadrarea după breadcrumb (JSON-LD `BreadcrumbList`) și
+  maparea textului de categorie la C ([Specificație relații](Specificatie_relatii_brand_categorie.md) §4);
+- căutarea site-ului (`?s=<brand>`), cu volum limitat și încadrare prin aceeași mapare.
 
-Fiecare candidat reține: brandul, codul (GTIN/MPN), un titlu reprezentativ, categoria proprie propusă (din
-maparea categoriilor), lista aparițiilor, **uzanța** (numărul de site-uri distincte), prețul minim, median
-și maxim, și data ultimei apariții.
+Încadrarea prin variantele secundare e doar `propus` până la confirmarea mapării de către operator.
 
-### 3.6. Pasul 6 — filtrarea și ordonarea
+### 3.4. Descoperirea
 
-- Se aplică R1–R4. Candidatul care trece primește starea `propus`.
-- Se verifică dacă există deja în catalogul propriu (R3), cu aceeași ordine: GTIN, brand + MPN, titlu. Dacă
-  există, starea devine `existent` și nu se exportă.
-- Ordonarea pentru revizuire: întâi uzanța, apoi numărul de apariții, apoi prețul median. Ordonarea
-  răspunde la „cele mai uzuale”.
+- Pentru fiecare categorie C, se parcurg paginile-țintă ale fiecărui site auditat
+  (`discover_category_product_urls_v2` pornește deja de la un URL de categorie), apoi se extrag paginile
+  de produs găsite.
+- **Brandul fiecărei apariții** se stabilește în ordinea: JSON-LD `brand` → alias din dicționar găsit în
+  titlu → selectorul de brand (respins dacă e numele site-ului sau o valoare fixă pe tot site-ul).
+- Se păstrează doar aparițiile cu brand din dicționar și cu perechea (brand, C) activă în matrice.
+  Restul se ignoră.
+- **Codul de model** se extrage din datele structurate (`mpn`, `sku`), din „SKU: …” din titlu și cu
+  `extract_model` din titlu. Titlurile din domeniu conțin de regulă tipul produsului, brandul, modelul și
+  parametrii tehnici.
+- Câmpuri noi la apariție: `mpn`, `gtin`, `model_code`, `discovery_run_id`, categoria proprie și pagina-țintă
+  de origine.
+- Un produs găsit pe pagini-țintă ale unor categorii proprii diferite intră în toate.
 
-### 3.7. Pasul 7 — revizuirea
+### 3.5. Consolidarea în candidați
 
-- Stări: `propus` → `aprobat` / `respins` / `amânat`. Respingerea se reține (ca `excluded_associations`),
-  ca același candidat să nu reapară la rularea următoare.
-- Operatorul confirmă sau corectează categoria proprie, titlul, codurile și prețul de vânzare propus.
-- Revizuirea se face pe categorie și brand, cu acțiuni în lot.
+Aparițiile de pe site-uri diferite se grupează în ordinea încrederii:
 
-### 3.8. Pasul 8 — exportul CSV
+1. **GTIN** identic (cu cifra de control verificată);
+2. **brand + MPN** normalizat;
+3. **brand + cod de model** normalizat, confirmat de similaritatea titlului;
+4. **brand + scor de potrivire** între pragul de revizuire și pragul sigur: doar propunere, confirmată de
+   operator.
 
-- CSV în formatul importatorului de produse WooCommerce: `Type`, `SKU`, `Name`, `Published`,
-  `Categories`, `Regular price`, `Description`, `Short description`, `Images`, atributul de brand, GTIN.
-- Produsele se exportă **nepublicate** (`Published = 0`, ciorne), pentru verificarea finală pe site.
-- Exportul conține doar produsele `aprobat`; după export devin `exportat`, cu data și fișierul.
+Detaliile, restricțiile și conflictele sunt în [Specificație relații](Specificatie_relatii_brand_categorie.md)
+§6. Fiecare candidat reține brandul, codurile, un titlu reprezentativ, categoria proprie, aparițiile,
+uzanța, prețurile minim, median și maxim și data ultimei apariții.
 
-### 3.9. Pasul 9 — încărcarea automată (ulterior)
+### 3.6. Filtrarea și ordonarea
 
-- Varianta propusă: încărcare prin API-ul WooCommerce sau printr-un canal existent de integrare a
-  magazinului, tot ca **ciorne**, cu jurnal pe produs și reluare sigură (fără duplicate la reîncercare).
-- Se proiectează separat, după ce fluxul CSV a funcționat pe câteva loturi reale.
+- **R3:** un candidat e `existent` dacă se recunoaște ca produs propriu (GTIN, brand + MPN, brand + cod de
+  model sau scor sigur). Între pragul de revizuire și cel sigur devine `posibil existent` și se arată
+  lângă produsul propriu.
+- **R4:** `usage ≥ N(C)`, altfel `sub prag` (păstrat pentru rulările următoare).
+- Ordonare: uzanța, apoi acoperirea (uzanță raportată la numărul de site-uri ale categoriei), apoi
+  prospețimea, apoi forța brandului la noi.
 
-## 4. Conținutul produselor (decizie importantă, deschisă)
+### 3.7. Revizuirea
+
+- Stări: `propus` → `aprobat` / `respins` / `amânat`. Respingerea se memorează, ca să nu reapară.
+- Operatorul confirmă sau corectează categoria, titlul, codurile și prețul propus. Lucrează pe categorie
+  și brand, cu acțiuni în lot.
+
+### 3.8. Exportul CSV
+
+- Formatul importatorului WooCommerce, produsele ca **ciorne** (`Published = 0`), doar candidații
+  `aprobat`. Detalii și validări: [Specificație CSV](Specificatie_CSV_WooCommerce.md) §3.
+- La reimportul catalogului, candidații `exportat` care apar pe site trec în `publicat`.
+
+### 3.9. Încărcarea automată (ulterior)
+
+- Aceleași câmpuri și validări ca la CSV, tot ca ciorne, cu jurnal pe produs și reluare fără duplicate.
+- Se proiectează după ce fluxul CSV a funcționat pe câteva loturi reale.
+
+## 4. Conținutul produselor (decizie deschisă)
 
 Titlurile, descrierile și imaginile de pe site-urile din domeniu aparțin acelor site-uri. Propunerea:
 
-- site-urile din domeniu se folosesc **ca semnal**: că produsul există, că e uzual, la ce preț circulă și
-  sub ce cod;
-- conținutul produsului nou (descriere, imagini, fișe tehnice) se ia din **surse oficiale ale brandului**
-  (site-ul producătorului, cataloage, feed-uri de la distribuitor) sau se redactează intern;
-- exportul CSV nu include automat descrieri sau imagini copiate de pe site-urile din domeniu.
-
-**De decis de proprietar:** sursa de conținut acceptată pentru fiecare brand.
+- site-urile din domeniu sunt **semnal**: produsul există, e uzual, circulă la un anumit preț, sub un cod;
+- conținutul produsului nou vine din **surse oficiale ale brandului** (site-ul producătorului, cataloage,
+  feed-uri de la distribuitor) sau se redactează intern;
+- exportul nu include automat descrieri sau imagini copiate de pe site-urile din domeniu.
 
 ## 5. Model de date propus (de aprobat înainte de migrare)
-
-Se refolosesc tabelele existente. Se adaugă doar ce lipsește:
 
 | Tabel | Rol | Notă |
 | --- | --- | --- |
 | `competitors` (existent) | site-uri; `source_type` `own` / `competitor` | panoucomanda.ro ca `own` nou |
-| `competitor_products` (existent) | apariții, plus catalogul propriu pentru sursa `own` | + `mpn`, `gtin`, `discovery_run_id` |
-| `own_categories` (nou) | categoriile magazinului propriu | ierarhie prin `parent_id` |
-| `brands` (nou) | branduri normalizate, cu alias-uri | „Grundfos” = „GRUNDFOS” = „grundfos” |
-| `brand_categories` (nou) | matricea permisă | `status` activ/exclus, `origin` auto/manual, plafon |
-| `category_sources` (nou) | categorie ↔ site din domeniu + metoda de căutare a brandului | |
-| `category_mappings` (nou) | categorie de pe site extern → categorie proprie | |
-| `discovery_runs` (nou) | o rulare: perechi acoperite, contori, erori | jurnal fără date sensibile |
-| `discovered_candidates` (nou) | candidați consolidați; uzanță, prețuri, stare, decizie | |
-| `candidate_sightings` (nou) | legătură candidat ↔ apariții (`competitor_products`) | |
+| `competitor_products` (existent) | apariții; catalogul propriu pentru sursa `own` | + `mpn`, `gtin`, `model_code`, `discovery_run_id` |
+| `own_categories` (nou) | categoriile magazinului propriu, ierarhic | `parent_id`; identitate = calea completă |
+| `own_product_categories` (nou) | produs propriu ↔ categorii (mai multe) | ca în WooCommerce |
+| `brands` + `brand_aliases` (noi) | dicționarul de branduri | alias-uri propuse automat, confirmate manual |
+| `brand_categories` (nou) | matricea | `activ` / `exclus`, `auto` / `manual`, plafon |
+| `source_audits` (nou) | auditul de sursă | rezultat, data, observații, politica de acces |
+| `category_target_pages` (nou) | categorie proprie ↔ URL de categorie sau de brand pe un site | varianta principală de încadrare |
+| `category_mappings` (nou) | text de categorie extern → categorie proprie | doar pentru variantele secundare |
+| `discovery_runs` (nou) | o rulare: categorii, site-uri, contori, erori | jurnal fără date sensibile |
+| `discovered_candidates` (nou) | candidați: uzanță, prețuri, stare, decizie | |
+| `candidate_sightings` (nou) | candidat ↔ apariții | |
 
-Migrările sunt aditive și verificate pe o bază temporară, conform `AGENTS.md`. Datele existente rămân
-neatinse.
+Migrările sunt aditive și se verifică pe o bază temporară (`AGENTS.md`). Datele existente rămân neatinse,
+iar monitorizarea de preț continuă neschimbată.
 
 ## 6. Etape de implementare (fiecare cu aprobare proprie)
 
 | Etapă | Conținut | Rezultat verificabil |
 | --- | --- | --- |
-| **E0** | Decizii deschise (§7) | Document actualizat |
-| **E1** | Import catalog propriu + calcul matrice brand–categorie + ecran de ajustare | Matricea pentru panoucomanda.ro, din CSV |
-| **E2** | Site-uri pe categorii + maparea categoriilor externe | Configurare pentru 1–2 categorii pilot |
-| **E3** | Descoperire per pereche (B, C) + câmpuri `mpn`/`gtin` | Apariții pentru categoriile pilot |
-| **E4** | Consolidare în candidați + filtre R1–R4 + scor de uzanță | Listă de candidați propuși, ordonată |
+| **E0** | Decizii deschise (§7); exportul CSV din panoucomanda.ro; categoria pilot și site-urile ei | Document actualizat, fișier de export, listă de site-uri |
+| **E1** | Import catalog propriu (categorii ierarhice multiple) + dicționar de branduri + matrice | Matricea panoucomanda.ro, cu alias-urile confirmate |
+| **E2** | Audit de sursă + pagini-țintă pentru categoria pilot | Site-uri `aprobat`, pagini-țintă configurate |
+| **E3** | Descoperire pe paginile-țintă + brand din dicționar + extragere cod de model, MPN, GTIN | Apariții pentru categoria pilot |
+| **E4** | Consolidare în candidați + filtre R1–R4 + uzanță | Listă de candidați propuși, ordonată |
 | **E5** | Ecran de revizuire (aprobă / respinge / amână, în lot) | Decizii persistate, fără reapariții |
 | **E6** | Export CSV WooCommerce (ciorne) | Fișier importat de probă pe un site de test |
 | **E7** | Încărcare automată | Proiectare separată, după E6 |
 
-Pilot propus: **o categorie și 2–3 branduri**, cu 3–4 site-uri din domeniu.
+Pilot: **o categorie, 2–3 branduri, 3–4 site-uri din domeniu**. Datele existente din nișa de pompe pot
+servi ca teren de test pentru algoritmi (consolidare după cod de model, validarea brandului), fără să se
+amestece cu panoucomanda.ro.
 
 ## 7. Întrebări deschise pentru proprietar
 
-1. Cum se exportă catalogul propriu din panoucomanda.ro (CSV WooCommerce sau alt canal) și unde e brandul?
-2. Pragul de uzanță N: 2 site-uri pentru toate categoriile sau diferit pe categorie?
-3. Contează pentru uzanță și un singur site foarte mare (de exemplu un marketplace) sau doar site-urile de
-   nișă?
-4. Sursa de conținut (descrieri, imagini) pentru produsele noi, pe brand (§4).
-5. Prețul de vânzare propus: din prețul median al aparițiilor, din lista de preț a distribuitorului sau
-   manual?
-6. Respectarea `robots.txt` și volumul maxim de cereri pe site la descoperire.
-7. Cine revizuiește și cât de des rulează descoperirea (manual sau periodic)?
-8. Pentru încărcarea automată (E7): direct în WooCommerce sau printr-un sistem intermediar?
+1. Exportul catalogului din panoucomanda.ro: CSV WooCommerce și unde se ține brandul (taxonomia
+   „Brands”, atribut sau alt modul)?
+2. Categoria pilot și cele 3–4 site-uri din domeniu pentru ea.
+3. Pragul de uzanță N: 2 pentru toate categoriile sau diferit pe categorie?
+4. Contează pentru uzanță și marketplace-urile mari sau doar site-urile de nișă?
+5. Sursa de conținut (descrieri, imagini) pentru produsele noi, pe brand (§4).
+6. Prețul de vânzare propus: median al aparițiilor, lista de preț a distribuitorului sau manual?
+7. Politica de acces la descoperire: `robots.txt` respectat (recomandat) și volumul maxim pe site.
+8. Cine revizuiește și cât de des rulează descoperirea?
+9. Pentru încărcarea automată (E7): direct în WooCommerce sau printr-un sistem intermediar?
 
-## 8. În afara acestui document
+## 8. Ce s-a făcut și ce a rămas
+
+| Subiect | Stare |
+| --- | --- |
+| Strategia, analiza de arhitectură, specificațiile de relații și CSV | făcut (PROPOSED) |
+| Analiza datelor existente (citire, 2026-12-22) | făcut; concluziile sunt integrate în revizia 2 |
+| Decizii de proprietar (§7) | în așteptare |
+| Exportul CSV din panoucomanda.ro | în așteptare (proprietar) |
+| Categoria pilot și site-urile ei | în așteptare (proprietar) |
+| Revizuirea pe eșantion a celor 1.143 de potriviri existente (pompe) | opțional; arată dacă pragul 0,85 e sigur |
+| E1–E7 | neîncepute; fiecare cu aprobare proprie |
+
+## 9. În afara acestui document
 
 - Crearea automată de categorii sau branduri noi.
 - Publicarea automată pe site.
-- Monitorizarea continuă a prețurilor concurenței (există deja separat în aplicație).
+- Monitorizarea prețurilor concurenței (există deja separat în aplicație).
 - Standardizarea titlurilor și a descrierilor.

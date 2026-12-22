@@ -71,6 +71,12 @@ se păstrează.
 
 ## 4. Maparea categoriilor externe (învățată din asocieri)
 
+> **Revizia 2 a strategiei:** încadrarea principală se face prin **paginile-țintă** (categorie proprie ↔ URL de
+> categorie pe site, `category_target_pages`). O apariție descoperită pe o pagină-țintă a lui C are categoria C
+> fără mapare. Mecanismul de mai jos rămâne pentru variantele secundare (sitemap, căutarea site-ului) și ca
+> verificare. Datele actuale nu au categorie completată (vezi analiza datelor, D1), deci el pornește doar după
+> ce se extrag breadcrumb-urile și se confirmă asocieri.
+
 ### 4.1. Sursa de dovezi
 
 O **dovadă** este o asociere confirmată între un produs propriu p (cu categoriile C₁…Cₖ) și un produs
@@ -111,10 +117,11 @@ Pragurile sunt valori inițiale, configurabile.
 
 ## 5. Detecția produselor lipsă
 
-Pentru fiecare pereche activă (B, C) și fiecare site S din `category_sources(C)`:
+Pentru fiecare pereche activă (B, C) și fiecare site S auditat (`source_audits = aprobat`) din `category_sources(C)`:
 
-1. **Apariții relevante:** produsele lui S cu `brand_id = B` și categoria externă mapată la C
-   (`auto` sau `manual`). Cu mapare `propus`, apariția intră ca „de verificat”, nu ca propusă.
+1. **Apariții relevante:** produsele lui S cu `brand_id = B` descoperite pe o pagină-țintă a lui C sau,
+   pentru variantele secundare, cu categoria externă mapată la C (`auto` sau `manual`). Cu mapare `propus`,
+   apariția intră ca „de verificat”, nu ca propusă.
 2. **Consolidare** în candidați (§6).
 3. **Este deja la noi?** Un candidat este `existent` dacă oricare apariție a lui:
    - are o asociere confirmată cu un produs propriu; sau
@@ -132,7 +139,7 @@ Ordinea cheilor, de la cea mai sigură:
 | --- | --- | --- |
 | K1 | GTIN valid (cifră de control verificată) | grupare automată |
 | K2 | brand_id + MPN normalizat (fără spații, cratime, puncte; litere mari) | grupare automată |
-| K3 | brand_id + cod model extras (`extract_model`) identic + similaritate titlu ≥ 0,72 | grupare automată |
+| K3 | brand_id + cod de model normalizat (`model_code`: MPN/SKU din date structurate, „SKU: …” din titlu, `extract_model`) identic + similaritate titlu ≥ 0,72 | grupare automată; cheia principală în practică, pentru că datele actuale nu au GTIN |
 | K4 | brand_id + scor de potrivire între `MATCH_REVIEW` și `MATCH_SURE` | propunere de grupare, confirmată de operator |
 
 Restricții:
