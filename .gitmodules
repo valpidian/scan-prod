@@ -1,0 +1,4 @@
+[submodule "docs/capina-software-engineering-standard"]
+	path = docs/capina-software-engineering-standard
+	url = https://github.com/capinasrl/CAPINA-Software-Engineering-Standard.git
+	branch = main
