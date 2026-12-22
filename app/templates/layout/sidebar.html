@@ -13,15 +13,19 @@
     <div class="sidebar-collapse-body" id="section-workflow">
       <div class="workflow-sidebar mt-2">
         {% for step in workflow_steps %}
+          {% if loop.first or step.phase != loop.previtem.phase %}
+            <div class="workflow-phase-label">{{ step.phase }}</div>
+          {% endif %}
           {% if step.url %}
             <a class="workflow-step-card {% if current_endpoint in step.endpoints %}is-active{% endif %}" href="{{ step.url }}">
           {% else %}
-            <div class="workflow-step-card workflow-step-static">
+            <div class="workflow-step-card workflow-step-static {% if step.planned %}workflow-step-planned{% endif %} {% if current_endpoint in step.endpoints %}is-active{% endif %}"{% if step.planned %} title="În lucru · etapa {{ step.stage }}"{% endif %}>
           {% endif %}
               <span class="workflow-step-number">{{ step.number }}</span>
               <div class="workflow-step-body">
                 <strong>{{ step.title }}</strong>
                 <small>{{ step.subtitle }}</small>
+                {% if step.planned %}<span class="workflow-step-planned-badge">în lucru · {{ step.stage }}</span>{% endif %}
               </div>
           {% if step.url %}
             </a>
@@ -65,8 +69,8 @@
     <a href="{{ url_for('search_config.index') }}" class="btn btn-soft btn-pill w-100 mt-2" style="font-size:0.85rem;">
       <i class="fas fa-sliders-h"></i> Sensibilitate cautare
     </a>
-    <a href="{{ url_for('match_scores.scenario_lab') }}" class="btn btn-soft btn-pill w-100 mt-2" style="font-size:0.85rem;">
-      <i class="fas fa-flask"></i> Laborator Scenarii SKU
+    <a href="{{ url_for('ai_association.prompts_list') }}" class="btn btn-soft btn-pill w-100 mt-2" style="font-size:0.85rem;">
+      <i class="fas fa-comment-dots"></i> Prompturi AI
     </a>
   </section>
 
@@ -96,7 +100,7 @@
 .sidebar-collapse-body {
   overflow: hidden;
   transition: max-height 0.25s ease, opacity 0.2s ease;
-  max-height: 600px;
+  max-height: 2400px;
   opacity: 1;
 }
 .sidebar-collapse-body.collapsed {

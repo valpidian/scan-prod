@@ -354,6 +354,19 @@ body.app-body::before {
   gap: 10px;
 }
 
+.workflow-phase-label {
+  margin: 6px 0 -2px 4px;
+  color: rgba(238, 244, 255, 0.55);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.workflow-phase-label:first-child {
+  margin-top: 0;
+}
+
 .workflow-step-card {
   display: flex;
   align-items: flex-start;
@@ -381,6 +394,28 @@ body.app-body::before {
 
 .workflow-step-static {
   cursor: default;
+}
+
+.workflow-step-planned {
+  opacity: 0.55;
+  border-style: dashed;
+}
+
+.workflow-step-planned:hover {
+  transform: none;
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.workflow-step-planned-badge {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  letter-spacing: 0.02em;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(238, 244, 255, 0.8);
 }
 
 .workflow-step-number {

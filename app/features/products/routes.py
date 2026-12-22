@@ -365,7 +365,7 @@ def ai_batch():
 
 @bp.route("/ai-batch/run", methods=["POST"])
 def ai_batch_run():
-    from app.models.ai_config import AIConfig
+    from app.models.ai_config import AIConfig, AISecretStorageError
     from app.services.association_service import find_candidates
     from app.services.ai_service import build_prompt, call_ai, parse_ai_response
 
@@ -380,7 +380,14 @@ def ai_batch_run():
         return jsonify({"error": "Produs negasit", "product_id": product_id}), 404
 
     config = AIConfig.get_active()
-    if not config or not config.api_key:
+    if not config:
+        return jsonify({"error": "AI neconfigurat", "product_id": product_id}), 400
+    try:
+        api_key = config.api_key
+    except AISecretStorageError:
+        current_app.logger.error("AI key storage is unavailable or the stored key cannot be decrypted.")
+        return jsonify({"error": "Cheia AI nu poate fi folosita; verifica FERNET_KEY si reintrodu cheia daca este necesar.", "product_id": product_id}), 503
+    if not api_key:
         return jsonify({"error": "AI neconfigurat", "product_id": product_id}), 400
 
     prompt_name = None

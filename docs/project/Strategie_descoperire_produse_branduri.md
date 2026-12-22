@@ -245,7 +245,8 @@ amestece cu panoucomanda.ro.
 | Exportul CSV din panoucomanda.ro | în așteptare (proprietar) |
 | Categoria pilot și site-urile ei | în așteptare (proprietar) |
 | Revizuirea pe eșantion a celor 1.143 de potriviri existente (pompe) | opțional; arată dacă pragul 0,85 e sigur |
-| E1–E7 | neîncepute; fiecare cu aprobare proprie |
+| E1a (dicționar de branduri, categorii proprii, matrice) | făcut 2026-12-22; migrarea pe baza reală așteaptă aprobare |
+| E1b, E2–E7 | starea curentă: [Plan de etape](Plan_etape_implementare.md) |
 
 ## 9. În afara acestui document
 

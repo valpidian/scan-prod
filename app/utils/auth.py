@@ -14,6 +14,7 @@ ADMIN_PATH_PREFIXES = (
     "/scraping/",
     "/match-scores/",
     "/competitors/",
+    "/catalog/",
 )
 OPEN_PREFIXES = ("/auth/", "/static/", "/favicon.ico")
 
@@ -54,16 +55,17 @@ def safe_redirect_target(target, fallback_endpoint="dashboard.index"):
     if not target:
         return url_for(fallback_endpoint)
 
-    current_host = urlsplit(request.host_url)
+    if (
+        not target.startswith("/")
+        or target.startswith("//")
+        or "\\" in target
+        or any(ord(char) < 32 for char in target)
+    ):
+        return url_for(fallback_endpoint)
     requested = urlsplit(target)
     if requested.scheme or requested.netloc:
-        same_host = (
-            requested.scheme in {"http", "https"}
-            and requested.netloc == current_host.netloc
-        )
-        return target if same_host else url_for(fallback_endpoint)
-
-    return target if target.startswith("/") else url_for(fallback_endpoint)
+        return url_for(fallback_endpoint)
+    return target
 
 
 def login_required(view):

@@ -288,7 +288,7 @@
               <input type="text" name="{{ name }}" id="{{ name }}"
                      class="form-control form-control-sm selector-input"
                      data-field="{{ name }}" value="{{ val or '' }}"
-                     placeholder="ex: h1.product-title">
+                     placeholder="{{ 'gol = automat din breadcrumb (calea categoriei)' if name == 'sel_categorie' else 'ex: h1.product-title' }}">
             </td>
             <td>
               <button type="button" class="btn btn-outline-secondary btn-sm btn-pill"
@@ -1417,7 +1417,8 @@ function testSingleSelector(fieldName) {
   .then(data => {
     const field = fieldName.replace('sel_','');
     const val = data[field];
-    alert(val ? `✓ ${field}: ${val}` : `✗ ${field}: negasit`);
+    const source = field === 'categorie' && data.categorie_sursa ? ` (sursa: ${data.categorie_sursa})` : '';
+    alert(val ? `✓ ${field}: ${val}${source}` : `✗ ${field}: negasit`);
   });
 }
 

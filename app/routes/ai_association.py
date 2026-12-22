@@ -1,8 +1,8 @@
-from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, current_app, flash, jsonify, redirect, render_template, request, url_for
 
 from app.extensions import csrf, limiter
 from app.extensions import db
-from app.models.ai_config import AIConfig
+from app.models.ai_config import AIConfig, AISecretStorageError
 from app.models.competitor import Competitor
 from app.models.competitor_product import CompetitorProduct
 from app.services.association_service import find_candidates
@@ -70,7 +70,14 @@ def associate_run(product_id):
     source = CompetitorProduct.query.get_or_404(product_id)
     config = AIConfig.get_active()
 
-    if not config or not config.api_key:
+    if not config:
+        return jsonify({"error": "AI neconfigurat — adauga API key in Configurare AI"}), 400
+    try:
+        api_key = config.api_key
+    except AISecretStorageError:
+        current_app.logger.error("AI key storage is unavailable or the stored key cannot be decrypted.")
+        return jsonify({"error": "Cheia AI nu poate fi folosita; verifica FERNET_KEY si reintrodu cheia daca este necesar."}), 503
+    if not api_key:
         return jsonify({"error": "AI neconfigurat — adauga API key in Configurare AI"}), 400
 
     data_json = request.get_json(silent=True) or {}
@@ -227,14 +234,24 @@ def config():
         db.session.commit()
 
     if request.method == "POST":
+        api_key = request.form.get("api_key", "").strip()
+        try:
+            if api_key:
+                cfg.api_key = api_key
+        except AISecretStorageError:
+            db.session.rollback()
+            current_app.logger.warning("AI API key was not saved because encrypted storage is unavailable.")
+            flash("Configureaza un FERNET_KEY valid in mediul aplicatiei inainte de a salva cheia AI.", "danger")
+            return redirect(url_for("ai_association.config"))
         cfg.provider = request.form.get("provider", "openai")
         cfg.model = request.form.get("model", "gpt-4o-mini")
-        api_key = request.form.get("api_key", "").strip()
-        if api_key:
-            cfg.api_key = api_key
         cfg.prompt_template = request.form.get("prompt_template", "").strip() or None
         db.session.commit()
         flash("Configurare AI salvata.", "success")
         return redirect(url_for("ai_association.config"))
 
-    return render_template("ai/config.html", cfg=cfg)
+    try:
+        api_key_status = cfg.api_key_status
+    except AISecretStorageError:
+        api_key_status = "storage_error"
+    return render_template("ai/config.html", cfg=cfg, api_key_status=api_key_status)

@@ -22,12 +22,15 @@ Scan Prod is a Flask-based platform for competitor product ingestion, scraping, 
 ## Run Locally
 1. Create and activate a virtual environment.
 2. Install dependencies from requirements.txt.
-3. Configure environment variables using .env.example.
-4. Run migrations.
-5. Start the app with `python run.py`.
+3. Copy `.env.example` to `.env`; configure a unique stable `SECRET_KEY` and a `FERNET_KEY` generated with `cryptography.fernet.Fernet.generate_key()`.
+4. Configure `ADMIN_USERNAME` and `ADMIN_PASSWORD` only for an intentional first-admin bootstrap, set `BOOTSTRAP_ADMIN_ENABLED=true` for that run, then turn it off. Never use sample/default credentials.
+5. Set `SESSION_COOKIE_SECURE=true` when serving the application over HTTPS.
+6. Run migrations.
+7. Start the app with `python run.py`.
 
 ## Engineering Rules
 - Keep route handlers thin; move business logic to services.
 - Keep code naming in English.
 - Keep CSS/JS out of inline templates; use per-page static files.
 - Use feature-first structure for new work.
+- CAPINA Software Engineering Standard adoption is scoped and tracked in [docs/project/Profil_adoptare_CAPINA.md](docs/project/Profil_adoptare_CAPINA.md); read it and [AGENTS.md](AGENTS.md) before making changes.

@@ -20,6 +20,7 @@ from app.utils.auth import (
 def create_app(config_object=Config):
     app = Flask(__name__, template_folder="templates", static_folder="static")
     app.config.from_object(config_object)
+    _validate_security_config(app.config)
 
     Path(app.config["UPLOAD_FOLDER"]).mkdir(parents=True, exist_ok=True)
     Path(app.config["EXPORT_FOLDER"]).mkdir(parents=True, exist_ok=True)
@@ -55,6 +56,14 @@ def create_app(config_object=Config):
         _cleanup_stale_jobs()
 
     return app
+
+
+def _validate_security_config(config):
+    secret_key = config.get("SECRET_KEY")
+    if not isinstance(secret_key, str) or not secret_key.strip():
+        raise RuntimeError("SECRET_KEY must be configured before starting the application.")
+    if secret_key.strip().lower().startswith("change-me") or secret_key == "dev-secret-key-change-me":
+        raise RuntimeError("SECRET_KEY is a placeholder. Configure a unique, stable secret.")
 
 
 def _is_migration_command():
@@ -177,6 +186,13 @@ def register_sql_observability(app):
     with app.app_context():
         engine = db.engine
 
+        if engine.dialect.name == "sqlite":
+            @event.listens_for(engine, "connect")
+            def enable_sqlite_foreign_keys(dbapi_connection, connection_record):
+                cursor = dbapi_connection.cursor()
+                cursor.execute("PRAGMA foreign_keys=ON")
+                cursor.close()
+
         @event.listens_for(engine, "before_cursor_execute")
         def before_cursor_execute(conn, cursor, statement, parameters, context, executemany):
             conn.info.setdefault("query_start_time", []).append(time.time())
@@ -191,62 +207,119 @@ def register_sql_observability(app):
                 logger.warning("Slow SQL %.1fms | %s", total_ms, statement[:300])
 
 
+def _planned_step(phase, number, title, subtitle, stage):
+    """Pas din ordinea de lucru încă neimplementat (etapa din docs/project/Plan_etape_implementare.md)."""
+    return {"phase": phase, "number": number, "title": title, "subtitle": subtitle, "url": None,
+            "endpoints": set(), "planned": True, "stage": stage}
+
+
 def register_context_processors(app):
     from app.models.competitor import Competitor
     from app.services.notification_service import recent_notifications, unread_notifications
 
     @app.context_processor
     def inject_navigation():
+        # Ordinea de lucru (meniul din stânga), pe faze. Descrierea fiecărui pas:
+        # docs/project/Ghid_functional_SCAN-PROD.md; etapele: docs/project/Plan_etape_implementare.md.
         workflow_steps = [
             {
+                "phase": "1 · Obținerea produselor",
                 "number": 1,
-                "title": "Competitori",
-                "subtitle": "Adauga URL → cod intern",
+                "title": "Surse: furnizori și competitori",
+                "subtitle": "Site-uri, cod intern, propriu / extern",
                 "url": url_for("competitors.index"),
-                "endpoints": {"competitors.index"},
+                "endpoints": {"competitors.index", "competitors.detail"},
             },
             {
+                "phase": "1 · Obținerea produselor",
                 "number": 2,
-                "title": "Import / Scraping",
-                "subtitle": "CSV sau scraping web",
-                "url": url_for("import_export.import_view"),
-                "endpoints": {"import_export.import_view", "scraping.index", "scraping.config_view"},
+                "title": "Scanare site-uri",
+                "subtitle": "URL-uri, selectori, produse și categorii",
+                "url": url_for("scraping.index"),
+                "endpoints": {"scraping.index", "scraping.config_view"},
             },
             {
+                "phase": "1 · Obținerea produselor",
                 "number": 3,
-                "title": "Curatare date",
-                "subtitle": "Elimina HTML, URL-uri, fisiere",
+                "title": "Import CSV",
+                "subtitle": "Alternativă la scanare, cu mapare de coloane",
+                "url": url_for("import_export.import_view"),
+                "endpoints": {"import_export.import_view"},
+            },
+            {
+                "phase": "1 · Obținerea produselor",
+                "number": 4,
+                "title": "Curățare date",
+                "subtitle": "HTML, URL-uri, prefixe SKU",
                 "url": url_for("cleanup.index"),
                 "endpoints": {"cleanup.index"},
             },
             {
-                "number": 4,
-                "title": "Vizualizare produse",
-                "subtitle": "Filtrare, sortare, editare",
+                "phase": "1 · Obținerea produselor",
+                "number": 5,
+                "title": "Produse obținute",
+                "subtitle": "Verificare brand, categorie, preț",
                 "url": url_for("products.list_view"),
-                "endpoints": {"products.list_view"},
+                "endpoints": {"products.list_view", "products.detail", "products.edit", "products.excluded_list"},
             },
             {
-                "number": 5,
-                "title": "Cautare produs",
+                "phase": "2 · Compararea produselor",
+                "number": 6,
+                "title": "Căutare produs",
                 "subtitle": "SKU, titlu, descriere, brand",
                 "url": url_for("search.advanced"),
                 "endpoints": {"search.advanced"},
             },
             {
-                "number": 6,
-                "title": "Laborator SKU",
-                "subtitle": "Teste scenarii de matching",
-                "url": url_for("match_scores.scenario_lab"),
-                "endpoints": {"match_scores.scenario_lab", "ai_association.associate", "ai_association.config"},
+                "phase": "2 · Compararea produselor",
+                "number": 7,
+                "title": "Potrivire după reguli",
+                "subtitle": "Scoruri, revizuire, confirmare",
+                "url": url_for("match_scores.review"),
+                "endpoints": {"match_scores.review", "match_scores.rules"},
             },
             {
-                "number": 7,
+                "phase": "2 · Compararea produselor",
+                "number": 8,
+                "title": "Asociere cu AI",
+                "subtitle": "Din pasul 5: selectezi produse → AI",
+                "url": None,
+                "endpoints": {"products.ai_batch", "ai_association.associate"},
+            },
+            {
+                "phase": "2 · Compararea produselor",
+                "number": 9,
+                "title": "Laborator SKU",
+                "subtitle": "Testarea scenariilor de potrivire",
+                "url": url_for("match_scores.scenario_lab"),
+                "endpoints": {"match_scores.scenario_lab"},
+            },
+            {
+                "phase": "3 · Descoperire produse noi",
+                "number": 10,
+                "title": "Branduri și categorii",
+                "subtitle": "Dicționar de branduri, matrice brand–categorie",
+                "url": url_for("catalog.brands"),
+                "endpoints": {"catalog.brands"},
+            },
+            _planned_step("3 · Descoperire produse noi", 11, "Surse auditate și pagini-țintă",
+                          "Site-uri aprobate, URL-uri de categorie", "E2"),
+            _planned_step("3 · Descoperire produse noi", 12, "Produse propuse",
+                          "Branduri noastre, uzuale (≥ 2 site-uri)", "E3–E4"),
+            _planned_step("3 · Descoperire produse noi", 13, "Revizuire și aprobare",
+                          "Aprobă, respinge, amână", "E5"),
+            {
+                "phase": "4 · Rezultate",
+                "number": 14,
                 "title": "Export CSV",
-                "subtitle": "Download per competitor",
+                "subtitle": "Descărcare pe sursă",
                 "url": url_for("import_export.export_view"),
                 "endpoints": {"import_export.export_view"},
             },
+            _planned_step("5 · Integrare în platforme", 15, "Export CSV WooCommerce",
+                          "Produse aprobate, ca ciorne", "E6"),
+            _planned_step("5 · Integrare în platforme", 16, "Încărcare automată",
+                          "În panoucomanda.ro, cu jurnal", "E7"),
         ]
 
         sidebar_competitors = Competitor.query.order_by(Competitor.internal_code.asc()).all()

@@ -1,0 +1,241 @@
+{% extends "base.html" %}
+
+{% block title %}Branduri și categorii | Scan Pret{% endblock %}
+
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+
+{% block content %}
+<section class="card mb-4">
+  <div class="card-body d-flex flex-wrap justify-content-between align-items-start gap-3">
+    <div>
+      <span class="eyebrow">3 · Descoperire produse noi · pasul 10</span>
+      <h2 class="h4 mb-2">Branduri și categorii</h2>
+      <p class="text-muted mb-0">
+        Referința descoperirii: brandurile și categoriile din <strong>sursele proprii</strong>.
+        Un brand se extinde doar în categoriile cu pereche <strong>activă</strong> în matrice.
+        Variantele de scriere de pe alte site-uri devin alias-uri doar după confirmarea ta.
+      </p>
+    </div>
+    {% if not schema_missing %}
+    <form method="post" action="{{ url_for('catalog.rebuild') }}">
+      {{ csrf() }}
+      <button class="btn btn-primary btn-pill" type="submit">
+        <i class="fas fa-sync-alt me-1"></i> Recalculează din sursele proprii
+      </button>
+    </form>
+    {% endif %}
+  </div>
+</section>
+
+{% if schema_missing %}
+<div class="alert alert-warning">{{ migration_hint }}</div>
+{% else %}
+
+{% set d = data %}
+<div class="row g-3 mb-4">
+  <div class="col-md-3"><div class="card h-100"><div class="card-body">
+    <div class="small text-muted">Surse proprii</div>
+    <div class="h4 mb-0">{{ d.own_sources|length }}</div>
+    <div class="small text-muted">{% for s in d.own_sources %}{{ s.internal_code }} · {{ s.display_name }}{% if not loop.last %}, {% endif %}{% else %}niciuna marcată „Site propriu”{% endfor %}</div>
+  </div></div></div>
+  <div class="col-md-3"><div class="card h-100"><div class="card-body">
+    <div class="small text-muted">Produse proprii</div>
+    <div class="h4 mb-0">{{ d.own_total }}</div>
+    <div class="small text-muted">{{ d.own_with_brand }} cu brand · {{ d.own_with_category }} cu categorie</div>
+  </div></div></div>
+  <div class="col-md-3"><div class="card h-100"><div class="card-body">
+    <div class="small text-muted">Branduri în dicționar</div>
+    <div class="h4 mb-0">{{ d.brands|length }}</div>
+    <div class="small text-muted">{{ d.proposals|length }} alias-uri de confirmat · {{ d.rejected }} respinse</div>
+  </div></div></div>
+  <div class="col-md-3"><div class="card h-100"><div class="card-body">
+    <div class="small text-muted">Perechi în matrice</div>
+    <div class="h4 mb-0">{{ d.pairs|selectattr('status', 'equalto', 'activ')|list|length }}</div>
+    <div class="small text-muted">active · {{ d.pairs|selectattr('status', 'equalto', 'exclus')|list|length }} excluse</div>
+  </div></div></div>
+</div>
+
+{% if not d.own_sources %}
+  <div class="alert alert-warning">Nicio sursă nu e marcată „Site propriu”. Marchează magazinul propriu la pasul 1.</div>
+{% elif d.own_total and d.own_with_category < d.own_total %}
+  <div class="alert alert-info">
+    {{ d.own_total - d.own_with_category }} produse proprii nu au categorie și nu intră în matrice.
+    Re-scanează sursa proprie (pasul 2): categoria se preia acum automat din breadcrumb.
+  </div>
+{% endif %}
+
+<!-- Matricea -->
+<section class="card mb-4" id="matrice">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span>Matricea brand – categorie</span>
+    <span class="small text-muted">auto = calculată din produsele proprii · manual = adăugată de tine</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead><tr><th>Brand</th><th>Categorie proprie</th><th class="text-end">Produse proprii</th><th>Origine</th><th>Stare</th><th style="width:120px;"></th></tr></thead>
+      <tbody>
+        {% for pair in d.pairs %}
+        <tr class="{% if pair.status == 'exclus' %}text-muted{% endif %}">
+          <td><strong>{{ pair.brand.name }}</strong></td>
+          <td>{{ pair.category.path }}</td>
+          <td class="text-end">{{ pair.n_own }}</td>
+          <td>{{ pair.origin }}</td>
+          <td><span class="badge {% if pair.status == 'activ' %}bg-success{% else %}bg-secondary{% endif %}">{{ pair.status }}</span></td>
+          <td>
+            <form method="post" action="{{ url_for('catalog.pair_status', pair_id=pair.id) }}">
+              {{ csrf() }}<input type="hidden" name="anchor" value="#matrice">
+              {% if pair.status == 'activ' %}
+                <input type="hidden" name="status" value="exclus"><button class="btn btn-soft btn-pill btn-sm" type="submit">Exclude</button>
+              {% else %}
+                <input type="hidden" name="status" value="activ"><button class="btn btn-soft btn-pill btn-sm" type="submit">Activează</button>
+              {% endif %}
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-muted">Matricea e goală. Apasă „Recalculează” după ce produsele proprii au brand și categorie.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if d.brands and d.categories %}
+  <div class="card-body border-top">
+    <form method="post" action="{{ url_for('catalog.pair_add') }}" class="row g-2 align-items-end">
+      {{ csrf() }}<input type="hidden" name="anchor" value="#matrice">
+      <div class="col-md-4">
+        <label class="form-label small fw-bold">Extindere intenționată: brand</label>
+        <select name="brand_id" class="form-select form-select-sm" required>
+          {% for row in d.brands %}<option value="{{ row.brand.id }}">{{ row.brand.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-bold">în categoria</label>
+        <select name="category_id" class="form-select form-select-sm" required>
+          {% for category in d.categories %}<option value="{{ category.id }}">{{ category.path }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2"><button class="btn btn-primary btn-pill btn-sm w-100" type="submit">Adaugă pereche</button></div>
+    </form>
+  </div>
+  {% endif %}
+</section>
+
+<!-- Alias-uri propuse -->
+<section class="card mb-4" id="aliasuri">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span>Alias-uri propuse</span>
+    <span class="small text-muted">variantă de scriere → brand propriu (similaritate ≥ 0,92 sau nume conținut)</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead><tr><th>Variantă</th><th>Brand propus</th><th class="text-end">Scor</th><th class="text-end">Produse proprii / externe</th><th style="width:190px;"></th></tr></thead>
+      <tbody>
+        {% for row in d.proposals %}
+        <tr>
+          <td><strong>{{ row.alias.alias }}</strong></td>
+          <td>{{ row.alias.brand.name }}</td>
+          <td class="text-end">{{ '%.2f'|format(row.alias.score or 0) }}</td>
+          <td class="text-end">{{ row.own }} / {{ row.external }}</td>
+          <td class="d-flex gap-1">
+            {% for status, label in [('confirmat', 'Confirmă'), ('respins', 'Respinge')] %}
+            <form method="post" action="{{ url_for('catalog.alias_status', alias_id=row.alias.id) }}">
+              {{ csrf() }}<input type="hidden" name="anchor" value="#aliasuri"><input type="hidden" name="status" value="{{ status }}">
+              <button class="btn {% if status == 'confirmat' %}btn-primary{% else %}btn-soft{% endif %} btn-pill btn-sm" type="submit">{{ label }}</button>
+            </form>
+            {% endfor %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="text-muted">Nicio propunere de confirmat.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<div class="row g-4">
+  <!-- Dicționarul -->
+  <div class="col-lg-7">
+    <section class="card h-100" id="branduri">
+      <div class="card-header">Dicționarul de branduri</div>
+      <div class="table-responsive">
+        <table class="table table-hover mb-0">
+          <thead><tr><th>Brand</th><th>Alias-uri confirmate</th><th class="text-end">Proprii</th><th class="text-end">Externe</th><th class="text-end">Categorii</th></tr></thead>
+          <tbody>
+            {% for row in d.brands %}
+            <tr>
+              <td><strong>{{ row.brand.name }}</strong></td>
+              <td class="small">{{ row.aliases|join(', ') or '—' }}</td>
+              <td class="text-end">{{ row.own_products }}</td>
+              <td class="text-end">{{ row.external_products }}</td>
+              <td class="text-end">{{ row.pairs }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="text-muted">Dicționarul e gol. Apasă „Recalculează din sursele proprii”.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if d.brands|length > 1 %}
+      <div class="card-body border-top">
+        <form method="post" action="{{ url_for('catalog.brands_merge') }}" class="row g-2 align-items-end">
+          {{ csrf() }}<input type="hidden" name="anchor" value="#branduri">
+          <div class="col-md-5">
+            <label class="form-label small fw-bold">Unește brandul</label>
+            <select name="source_id" class="form-select form-select-sm">{% for row in d.brands %}<option value="{{ row.brand.id }}">{{ row.brand.name }}</option>{% endfor %}</select>
+          </div>
+          <div class="col-md-5">
+            <label class="form-label small fw-bold">în brandul</label>
+            <select name="target_id" class="form-select form-select-sm">{% for row in d.brands %}<option value="{{ row.brand.id }}">{{ row.brand.name }}</option>{% endfor %}</select>
+          </div>
+          <div class="col-md-2"><button class="btn btn-soft btn-pill btn-sm w-100" type="submit">Unește</button></div>
+        </form>
+      </div>
+      {% endif %}
+    </section>
+  </div>
+
+  <!-- Variante externe nerezolvate -->
+  <div class="col-lg-5">
+    <section class="card h-100" id="nerezolvate">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span>Branduri externe nerezolvate</span>
+        <span class="small text-muted">{{ d.unresolved_total }} variante</span>
+      </div>
+      <div class="card-body small text-muted pb-0">
+        Nu intră în descoperire. Leagă una de un brand propriu doar dacă e aceeași marcă;
+        numele unui site (brand extras greșit) se corectează la scanare.
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>Variantă</th><th class="text-end">Produse</th></tr></thead>
+          <tbody>
+            {% for row in d.unresolved %}
+            <tr><td>{{ row.variant }}</td><td class="text-end">{{ row.count }}</td></tr>
+            {% else %}
+            <tr><td colspan="2" class="text-muted">Nicio variantă nerezolvată.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if d.brands and d.unresolved %}
+      <div class="card-body border-top">
+        <form method="post" action="{{ url_for('catalog.alias_link') }}" class="row g-2 align-items-end">
+          {{ csrf() }}<input type="hidden" name="anchor" value="#nerezolvate">
+          <div class="col-6">
+            <label class="form-label small fw-bold">Varianta</label>
+            <select name="variant" class="form-select form-select-sm">{% for row in d.unresolved %}<option value="{{ row.variant }}">{{ row.variant }}</option>{% endfor %}</select>
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-bold">este brandul</label>
+            <select name="brand_id" class="form-select form-select-sm">{% for row in d.brands %}<option value="{{ row.brand.id }}">{{ row.brand.name }}</option>{% endfor %}</select>
+          </div>
+          <div class="col-12"><button class="btn btn-soft btn-pill btn-sm" type="submit">Leagă</button></div>
+        </form>
+      </div>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

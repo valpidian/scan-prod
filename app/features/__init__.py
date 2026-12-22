@@ -12,6 +12,7 @@ from app.features.search import bp as search_bp
 from app.features.search_config import bp as search_config_bp
 from app.features.scraping import bp as scraping_bp
 from app.features.match_scores import bp as match_scores_bp
+from app.features.catalog import bp as catalog_bp
 
 
 def register_features(app: Flask) -> None:
@@ -28,6 +29,7 @@ def register_features(app: Flask) -> None:
         (notifications_bp, "/notifications"),
         (scraping_bp, "/scraping"),
         (match_scores_bp, "/match-scores"),
+        (catalog_bp, "/catalog"),
     ]
 
     for blueprint, url_prefix in feature_blueprints:

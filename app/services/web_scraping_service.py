@@ -7,6 +7,7 @@ from bs4 import BeautifulSoup
 from datetime import datetime
 
 from app.utils.normalizers import normalize_price
+from app.services.category_path_service import breadcrumb_from_items, resolve_category
 from app.utils.helpers import normalize_text
 
 _USER_AGENTS = [
@@ -638,6 +639,19 @@ def _collect_meta_tags(soup, limit=80):
     return tags
 
 
+def _resolve_page_category(soup, selectors, structured, title):
+    """Categoria produsului: selectorul configurat are prioritate; altfel breadcrumb-ul.
+
+    Întoarce `(categorie, sursa)`. Fără selector, categoria se ia din breadcrumb-ul
+    din date structurate, apoi din breadcrumb-ul HTML, apoi din `category` al
+    produsului (vezi `category_path_service.resolve_category`).
+    """
+    if selectors.get("categorie"):
+        value = normalize_text(_extract(soup, selectors.get("categorie"), structured=structured) or "") or None
+        return value, ("selector" if value else None)
+    return resolve_category(structured=structured, soup=soup, product_title=title)
+
+
 def scrape_product_page(url, selectors, timeout=15, max_retries=2, retry_delay=5.0, user_agent=None, session=None):
     resp, duration_ms, error = _get_with_retry(url, timeout=timeout, max_retries=max_retries,
                                                retry_delay=retry_delay, user_agent=user_agent, session=session)
@@ -650,6 +664,7 @@ def scrape_product_page(url, selectors, timeout=15, max_retries=2, retry_delay=5
         pret_val = normalize_price(raw_pret) if raw_pret else None
         sku   = _extract(soup, selectors.get("sku"), structured=structured) or ""
         title = _extract(soup, selectors.get("title"), structured=structured) or ""
+        categorie, categorie_sursa = _resolve_page_category(soup, selectors, structured, title)
         return {
             "url": url,
             "sku":       normalize_text(sku) if sku else None,
@@ -657,7 +672,8 @@ def scrape_product_page(url, selectors, timeout=15, max_retries=2, retry_delay=5
             "pret":      pret_val,
             "brand":     normalize_text(_extract(soup, selectors.get("brand"), structured=structured) or "") or None,
             "descriere": normalize_text(_extract(soup, selectors.get("descriere"), structured=structured) or "") or None,
-            "categorie": normalize_text(_extract(soup, selectors.get("categorie"), structured=structured) or "") or None,
+            "categorie": categorie,
+            "categorie_sursa": categorie_sursa,
             "error":     None,
             "duration_ms": duration_ms,
         }
@@ -821,6 +837,10 @@ def _extract_structured(html, base_url):
         props = {p["property"]: p["content"] for p in item.get("properties", [])}
         if "og:title" in props and "title" not in found:
             found["title"] = props["og:title"]
+
+    crumbs = breadcrumb_from_items(data.get("json-ld", [])) or breadcrumb_from_items(data.get("microdata", []))
+    if crumbs:
+        found["breadcrumb"] = crumbs
 
     return found
 

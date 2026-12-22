@@ -36,11 +36,15 @@
             <div class="col-12">
               <label class="form-label fw-bold">API Key</label>
               <input type="password" name="api_key" class="form-control"
-                     placeholder="{% if cfg.api_key %}••••••••••••••••••••{% else %}Introdu API key{% endif %}">
-              {% if cfg.api_key %}
-                <small class="text-success"><i class="fas fa-check-circle"></i> API key configurat (lasa gol pentru a pastra)</small>
-              {% else %}
+                     placeholder="{% if api_key_status == 'encrypted' %}••••••••••••••••••••{% else %}Introdu API key{% endif %}">
+              {% if api_key_status == 'encrypted' %}
+                <small class="text-success"><i class="fas fa-check-circle"></i> API key criptat (lasa gol pentru a pastra)</small>
+              {% elif api_key_status == 'missing' %}
                 <small class="text-warning"><i class="fas fa-exclamation-circle"></i> API key neconfigurat</small>
+              {% elif api_key_status == 'encryption_unconfigured' %}
+                <small class="text-danger"><i class="fas fa-exclamation-circle"></i> FERNET_KEY nu este configurat; cheia stocata nu poate fi folosita. Configureaza FERNET_KEY si reintrodu cheia.</small>
+              {% else %}
+                <small class="text-danger"><i class="fas fa-exclamation-circle"></i> Cheia stocata nu poate fi decriptata. Verifica FERNET_KEY si reintrodu cheia.</small>
               {% endif %}
             </div>
 

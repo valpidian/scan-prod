@@ -107,11 +107,9 @@ def configure_logging(app):
         if started_at is not None:
             duration_ms = (time.perf_counter() - started_at) * 1000
 
-        client_ip = (
-            request.headers.get("X-Forwarded-For", request.remote_addr) or "-"
-        ).split(",")[0].strip()
+        client_ip = request.remote_addr or "-"
         user_agent = (request.headers.get("User-Agent") or "-")[:160]
-        path = request.full_path if request.query_string else request.path
+        path = request.path
         access_logger.info(
             "request_id=%s | %s %s | status=%s | duration_ms=%.2f | bytes=%s | ip=%s | ua=%s",
             request_id,

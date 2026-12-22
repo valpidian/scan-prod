@@ -2,16 +2,20 @@ from flask import current_app
 from app.extensions import db
 
 
+class AISecretStorageError(RuntimeError):
+    pass
+
+
 def _fernet():
-    """Returneaza instanta Fernet sau None daca cheia nu e configurata."""
+    from cryptography.fernet import Fernet
+
+    key = current_app.config.get("FERNET_KEY")
+    if not key:
+        return None
     try:
-        from cryptography.fernet import Fernet
-        key = current_app.config.get("FERNET_KEY")
-        if key:
-            return Fernet(key)
-    except Exception as exc:
-        current_app.logger.warning("FERNET init failed: %s", exc)
-    return None
+        return Fernet(key)
+    except (TypeError, ValueError) as exc:
+        raise AISecretStorageError("FERNET_KEY is invalid.") from exc
 
 
 class AIConfig(db.Model):
@@ -30,12 +34,32 @@ class AIConfig(db.Model):
         if not raw:
             return None
         f = _fernet()
-        if f and raw.startswith("gAA"):  # prefix tipic Fernet
-            try:
-                return f.decrypt(raw.encode()).decode()
-            except Exception as exc:
-                current_app.logger.warning("FERNET decrypt failed for AI key: %s", exc)
-        return raw
+        if f is None:
+            raise AISecretStorageError(
+                "FERNET_KEY is required to use the stored AI key."
+            )
+        from cryptography.fernet import InvalidToken
+        try:
+            return f.decrypt(raw.encode()).decode()
+        except (InvalidToken, UnicodeDecodeError) as exc:
+            raise AISecretStorageError(
+                "The stored AI key cannot be decrypted. Configure the original "
+                "FERNET_KEY or enter the key again."
+            ) from exc
+
+    @property
+    def api_key_status(self):
+        if not self._api_key:
+            return "missing"
+        f = _fernet()
+        if f is None:
+            return "encryption_unconfigured"
+        from cryptography.fernet import InvalidToken
+        try:
+            f.decrypt(self._api_key.encode())
+        except InvalidToken:
+            return "unreadable"
+        return "encrypted"
 
     @api_key.setter
     def api_key(self, value):
@@ -43,10 +67,11 @@ class AIConfig(db.Model):
             self._api_key = None
             return
         f = _fernet()
-        if f:
-            self._api_key = f.encrypt(value.encode()).decode()
-        else:
-            self._api_key = value
+        if f is None:
+            raise AISecretStorageError(
+                "Configure FERNET_KEY before saving an AI API key."
+            )
+        self._api_key = f.encrypt(value.encode()).decode()
 
     @staticmethod
     def get_active():

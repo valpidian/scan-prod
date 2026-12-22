@@ -15,3 +15,4 @@ from app.models.product_match_score import ProductMatchScore
 from app.models.product_association import ProductAssociation
 from app.models.scraping_job import ScrapingJob
 from app.models.user import User
+from app.models.catalog import Brand, BrandAlias, BrandCategory, OwnCategory, OwnProductCategory

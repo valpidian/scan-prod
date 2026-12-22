@@ -1,5 +1,4 @@
 import os
-import secrets
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -10,8 +9,7 @@ load_dotenv(BASE_DIR / ".env")
 
 
 class Config:
-    _secret = os.getenv("SECRET_KEY", "")
-    SECRET_KEY = _secret if _secret and _secret != "dev-secret-key-change-me" else secrets.token_hex(32)
+    SECRET_KEY = os.getenv("SECRET_KEY", "").strip() or None
     DEBUG = os.getenv("DEBUG", "false").lower() in {"1", "true", "yes", "on"}
     HOST = os.getenv("HOST", "127.0.0.1")
     PORT = int(os.getenv("PORT", "5055"))
@@ -27,10 +25,15 @@ class Config:
         "pool_pre_ping": True,
     }
     ALLOW_RUNTIME_SCHEMA_CHANGES = os.getenv("ALLOW_RUNTIME_SCHEMA_CHANGES", "false").lower() in {"1", "true", "yes", "on"}
+    BOOTSTRAP_ADMIN_ENABLED = os.getenv("BOOTSTRAP_ADMIN_ENABLED", "false").lower() in {"1", "true", "yes", "on"}
+    ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "")
+    ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
     SLOW_QUERY_MS = int(os.getenv("SLOW_QUERY_MS", "250"))
-    # Cheie pentru criptare API keys (generata automat daca lipseste din .env)
     _fernet_key = os.getenv("FERNET_KEY", "")
     FERNET_KEY = _fernet_key.encode() if _fernet_key else None
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = "Lax"
+    SESSION_COOKIE_SECURE = os.getenv("SESSION_COOKIE_SECURE", "false").lower() in {"1", "true", "yes", "on"}
     WTF_CSRF_ENABLED = True
     WTF_CSRF_TIME_LIMIT = 3600
     MAX_CONTENT_LENGTH = 25 * 1024 * 1024
