@@ -6,6 +6,9 @@ scraping pe date reale; fiecare etapă de mai jos cere aprobare separată.
 **Magazin țintă inițial:** panoucomanda.ro (WooCommerce). Strategia rămâne valabilă pentru orice alt
 magazin propriu configurat ca sursă `own`.
 **Relații:** `README.md` (fluxul existent), `AGENTS.md` (reguli), `Profil_adoptare_CAPINA.md`.
+**Documente de detaliu:** [Analiză arhitectură](Analiza_arhitectura_pentru_descoperire.md) ·
+[Specificație relații](Specificatie_relatii_brand_categorie.md) ·
+[Specificație CSV WooCommerce](Specificatie_CSV_WooCommerce.md)
 
 ---
 
