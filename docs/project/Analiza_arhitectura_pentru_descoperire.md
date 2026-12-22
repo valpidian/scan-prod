@@ -29,7 +29,7 @@ o tabelă de branduri normalizate, maparea categoriilor între site-uri și sens
 
 Date observate în baza locală (citire, 2026-12-22): 7 surse (1 `own`, 6 `competitor`, toate din nișa de
 pompe), 5.973 de produse scanate, 6.142 de URL-uri, 1.143 de scoruri de potrivire, 2 asocieri confirmate.
-Gradul de completare al câmpurilor `brand` și `categorie` **nu a fost măsurat** (vezi §5).
+Gradul de completare a fost măsurat ulterior: vezi [Analiza datelor existente](Analiza_date_existente_2026-12-22.md).
 
 ## 2. Ce se poate deduce din date, fără informații noi
 
@@ -95,8 +95,8 @@ etapă propusă este o măsurare, nu cod nou.
 
 | Verificare | Cum | Stare |
 | --- | --- | --- |
-| Procentul de produse scanate cu `brand` completat, pe sursă | interogare de citire pe baza locală, cu acordul proprietarului (`AGENTS.md` interzice interogarea bazei reale pentru verificări fără cerere) | `NOT_RUN` |
-| Procentul cu `categorie` completată și forma ei (breadcrumb complet sau ultimul nivel) | idem | `NOT_RUN` |
+| Procentul de produse scanate cu `brand` completat, pe sursă | interogare de citire, la cererea proprietarului | **făcut 2026-12-22:** completat 100%, dar greșit la 2 surse — vezi [Analiza datelor](Analiza_date_existente_2026-12-22.md) D2 |
+| Procentul cu `categorie` completată și forma ei (breadcrumb complet sau ultimul nivel) | idem | **făcut 2026-12-22:** 0% pe toate sursele — vezi D1 |
 | Prezența JSON-LD `Product` cu `brand`, `mpn`, `gtin` pe site-urile din domeniu | `diagnose_product_metadata` pe 3–5 pagini de produs pe site | `NOT_RUN` |
 | Exportul de produse din panoucomanda.ro: coloanele reale, unde e brandul | un export de probă | `NOT_RUN` |
 | Numărul de variații de scriere ale aceluiași brand | după importul catalogului propriu | `NOT_RUN` |

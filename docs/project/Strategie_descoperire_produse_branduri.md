@@ -8,7 +8,14 @@ magazin propriu configurat ca sursă `own`.
 **Relații:** `README.md` (fluxul existent), `AGENTS.md` (reguli), `Profil_adoptare_CAPINA.md`.
 **Documente de detaliu:** [Analiză arhitectură](Analiza_arhitectura_pentru_descoperire.md) ·
 [Specificație relații](Specificatie_relatii_brand_categorie.md) ·
-[Specificație CSV WooCommerce](Specificatie_CSV_WooCommerce.md)
+[Specificație CSV WooCommerce](Specificatie_CSV_WooCommerce.md) ·
+[Analiza datelor existente](Analiza_date_existente_2026-12-22.md)
+
+> **Actualizare 2026-12-22, după analiza datelor:** categoria lipsește la toate produsele scanate, iar brandul
+> extras e uneori greșit. De aceea încadrarea se face prin **legarea directă a categoriei proprii de URL-urile
+> de categorie ale fiecărui site** (§3.3), brandul se stabilește prin **dicționarul brandurilor proprii**
+> (§3.4), iar fiecare site trece printr-un **audit de sursă** înainte de descoperire. Detalii în
+> [Analiza datelor existente](Analiza_date_existente_2026-12-22.md) §3.
 
 ---
 
@@ -101,7 +108,10 @@ Rezultatul final este o listă revizuită de produse noi, fiecare cu brand și c
      cu filtrarea după brand la extragere, pentru că funcția nu filtrează acum după brand;
   3. sitemap-ul de produse cu filtru de URL (`fetch_sitemap_urls` + `url_filter`);
   4. căutarea site-ului (`?s=<brand>`), ultima variantă, cu volum limitat.
-- **Maparea categoriilor externe:** textul de categorie de pe fiecare site (de exemplu „Pompe submersibile
+- **Varianta principală (după analiza datelor):** fiecare categorie proprie se leagă de unul sau mai multe
+  URL-uri de categorie pe fiecare site. Produsele descoperite pornind de la acele pagini primesc direct
+  categoria proprie, fără mapare de text.
+- **Maparea categoriilor externe** (varianta secundară, pentru site-urile scanate prin sitemap): textul de categorie de pe fiecare site (de exemplu „Pompe submersibile
   > Pompe de puț”) se leagă manual de o categorie proprie. Fără mapare, apariția rămâne neîncadrată.
   Maparea se face o dată și se refolosește la rulările următoare.
 
@@ -115,7 +125,9 @@ Rezultatul final este o listă revizuită de produse noi, fiecare cu brand și c
   adăugată. Aceste date dau un cod stabil pentru consolidare.
 - **Câmpuri noi necesare la apariție:** `mpn` (cod producător), `gtin`, `discovery_run_id` și perechea
   (brand, categorie) care a declanșat căutarea.
-- Se păstrează doar aparițiile al căror brand extras corespunde brandului căutat, după normalizare.
+- Brandul se stabilește prin dicționarul brandurilor proprii: JSON-LD `brand`, apoi alias-urile găsite în
+  titlu, apoi selectorul (respins dacă e numele site-ului sau o valoare fixă pe tot site-ul).
+- Se păstrează doar aparițiile al căror brand corespunde brandului căutat.
   Celelalte se ignoră, fiind zgomot de căutare.
 - **Politică de acces** (recomandare, de confirmat): pentru descoperire, `respect_robots = true` (acum
   implicit `false`), un volum mic pe site și o pauză între cereri. Se descoperă doar pagini publice de
