@@ -1,5 +1,16 @@
 import json
 import logging
+import math
+
+# Limite pentru apelurile catre furnizorul AI: un apel blocat nu trebuie sa tina ocupat un worker.
+AI_TIMEOUT_SECONDS = 25.0
+AI_MAX_RETRIES = 1
+# Raspunsul este un JSON scurt, dar `reason` poate fi lung; 200 de tokeni il taiau.
+AI_MAX_OUTPUT_TOKENS = 600
+
+
+class UnknownProviderError(ValueError):
+    """Furnizorul din configurare nu este suportat."""
 
 
 DEFAULT_PROMPT = """You are an expert in identifying and matching technical/commercial products.
@@ -52,8 +63,8 @@ def build_prompt(source_product, candidates, prompt_template=None):
             "description": (c["product"].descriere or "")[:300],
             "price": c["product"].pret,
             "competitor_code": c["product"].cod_competitor or "",
-            "score": c.get("score"),
-            "reason": c.get("reason", ""),
+            "score": c.get("match_score"),
+            "reason": "; ".join(c.get("match_reasons") or []),
         }
         for c in candidates
     ]
@@ -95,7 +106,7 @@ def call_ai(prompt, config):
     elif provider == "deepseek":
         return _call_deepseek(prompt, config)
     else:
-        raise ValueError(f"Provider necunoscut: {provider}")
+        raise UnknownProviderError(f"Provider necunoscut: {provider}")
 
 
 def _call_openai(prompt, config):
@@ -104,12 +115,12 @@ def _call_openai(prompt, config):
     except ImportError:
         raise ImportError("Instaleaza openai: pip install openai")
 
-    client = OpenAI(api_key=config.api_key)
+    client = OpenAI(api_key=config.api_key, timeout=AI_TIMEOUT_SECONDS, max_retries=AI_MAX_RETRIES)
     response = client.chat.completions.create(
         model=config.model or "gpt-4o-mini",
         messages=[{"role": "user", "content": prompt}],
         temperature=0.1,
-        max_tokens=200,
+        max_tokens=AI_MAX_OUTPUT_TOKENS,
     )
     return response.choices[0].message.content.strip()
 
@@ -120,10 +131,10 @@ def _call_anthropic(prompt, config):
     except ImportError:
         raise ImportError("Instaleaza anthropic: pip install anthropic")
 
-    client = anthropic.Anthropic(api_key=config.api_key)
+    client = anthropic.Anthropic(api_key=config.api_key, timeout=AI_TIMEOUT_SECONDS, max_retries=AI_MAX_RETRIES)
     response = client.messages.create(
         model=config.model or "claude-3-haiku-20240307",
-        max_tokens=200,
+        max_tokens=AI_MAX_OUTPUT_TOKENS,
         messages=[{"role": "user", "content": prompt}],
     )
     return response.content[0].text.strip()
@@ -138,35 +149,57 @@ def _call_deepseek(prompt, config):
     client = OpenAI(
         api_key=config.api_key,
         base_url="https://api.deepseek.com",
+        timeout=AI_TIMEOUT_SECONDS,
+        max_retries=AI_MAX_RETRIES,
     )
     response = client.chat.completions.create(
         model=config.model or "deepseek-chat",
         messages=[{"role": "user", "content": prompt}],
         temperature=0.1,
-        max_tokens=200,
+        max_tokens=AI_MAX_OUTPUT_TOKENS,
     )
     return response.choices[0].message.content.strip()
 
 
+def _to_confidence(value):
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return 0.0
+    return number if math.isfinite(number) else 0.0
+
+
 def parse_ai_response(raw_response):
-    """Parseaza raspunsul JSON de la AI. Accepta matched_id (singular) sau matched_ids (array)."""
+    """Parseaza raspunsul JSON de la AI. Accepta matched_id (singular) sau matched_ids (array).
+
+    `parsed` este True numai daca din raspuns s-a citit un obiect JSON; astfel un raspuns
+    taiat sau fara JSON nu se confunda cu „fara potrivire”.
+    """
+    empty = {"matched_id": None, "matched_ids": [], "confidence": 0, "reason": "", "raw": raw_response, "parsed": False}
+    if not isinstance(raw_response, str):
+        return empty
     try:
         start = raw_response.find("{")
         end = raw_response.rfind("}") + 1
-        if start >= 0 and end > start:
-            data = json.loads(raw_response[start:end])
-            # Normalizeaza matched_ids
-            matched_ids = data.get("matched_ids") or []
-            if not matched_ids and data.get("matched_id"):
-                matched_ids = [data["matched_id"]]
-            matched_ids = [str(x) for x in matched_ids if x is not None]
-            return {
-                "matched_id": matched_ids[0] if matched_ids else None,
-                "matched_ids": matched_ids,
-                "confidence": float(data.get("confidence", 0)),
-                "reason": data.get("reason", ""),
-                "raw": raw_response,
-            }
+        if start < 0 or end <= start:
+            return empty
+        data = json.loads(raw_response[start:end])
+        if not isinstance(data, dict):
+            return empty
+        matched_ids = data.get("matched_ids") or []
+        if not isinstance(matched_ids, list):
+            matched_ids = [matched_ids]
+        if not matched_ids and data.get("matched_id"):
+            matched_ids = [data["matched_id"]]
+        matched_ids = [str(x) for x in matched_ids if x is not None]
+        return {
+            "matched_id": matched_ids[0] if matched_ids else None,
+            "matched_ids": matched_ids,
+            "confidence": _to_confidence(data.get("confidence", 0)),
+            "reason": str(data.get("reason") or ""),
+            "raw": raw_response,
+            "parsed": True,
+        }
     except Exception as exc:
-        logging.getLogger(__name__).warning("AI response parse failed: %s", exc)
-    return {"matched_id": None, "matched_ids": [], "confidence": 0, "reason": "", "raw": raw_response}
+        logging.getLogger(__name__).warning("AI response parse failed: %s", type(exc).__name__)
+    return empty

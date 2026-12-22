@@ -36,7 +36,7 @@
 |---|---|---|
 | 1 · Obținerea produselor | 1–5 | existente; C1 |
 | 2 · Compararea produselor | 6–9 | existente |
-| 3 · Descoperire produse noi | 10–13 | E1a, E1b, E2, E3, E4, E5 |
+| 3 · Descoperire produse noi | 10–13 | E1a, E1b, B1, E2, E3, E4, E5 |
 | 4 · Rezultate | 14 | existent |
 | 5 · Integrare în platforme | 15–16 | E6, E7 |
 
@@ -49,12 +49,15 @@
 | E0 | — | Decizii de proprietar (strategie §7), export CSV panoucomanda.ro, categoria pilot și 3–4 site-uri | — | BLOCAT (proprietar) |
 | E1a | 10 | Dicționar de branduri, alias-uri, categorii proprii, matrice brand–categorie, din sursele `own` | C1 | FĂCUT 2026-12-22 (tabelele există local; versiunea Alembic nu e actualizată) |
 | E1b | 3, 10 | Import catalog propriu din CSV WooCommerce: categorii multiple ierarhice (`own_product_categories.origin = csv`), brandul din taxonomia/atributul WooCommerce | E1a, E0 (fișier) | BLOCAT (exportul CSV) |
-| B1 | 2, 5 | Brand corect la scanare: JSON-LD `brand`, apoi alias din dicționar găsit în titlu; respinge numele site-ului și valorile fixe pe tot site-ul (analiza D2–D3) | E1a | GATA DE ÎNCEPUT |
-| E2 | 11 | Audit de sursă (`source_audits`) și pagini-țintă (`category_target_pages`) | E1a; E0 pentru pilot | GATA DE ÎNCEPUT (fără date pilot) |
-| E3 | 12 | Descoperire pe paginile-țintă: apariții cu brand din dicționar, `model_code`, `mpn`, `gtin`, `discovery_run_id` | E2, B1 | BLOCAT (E2) |
-| E4 | 12 | Consolidare în candidați (GTIN → brand+MPN → brand+cod model), filtre R1–R4, uzanță N = 2 | E3 | BLOCAT (E3) |
-| E5 | 13 | Revizuire: aprobă, respinge, amână, în lot; respingerile nu reapar | E4 | BLOCAT (E4) |
-| E6 | 15 | Export CSV WooCommerce, produse aprobate, ca ciorne | E5 | BLOCAT (E5) |
+| B1 | 2, 5, 10 | Brand corect la scanare: date structurate, alias din dicționar în titlu, apoi selector; respinge numele site-ului; corectează valoarea fixă pe site după scanare și la cerere | E1a | FĂCUT 2026-12-22 |
+| E2 | 11 | Audit de sursă (`source_audits`) și pagini-țintă (`category_target_pages`) | E1a | FĂCUT 2026-12-22 (fără date pilot) |
+| E3 | 12 | Descoperire pe paginile-țintă: apariții (`discovery_sightings`) cu brand din dicționar, `model_code`, `mpn`, `gtin`; rulări (`discovery_runs`) | E2, B1 | FĂCUT 2026-12-22 (netestat pe site-uri reale) |
+| E4 | 12 | Consolidare în candidați (GTIN → MPN → cod de model + titlu), filtre R1–R4, uzanță N = 2 | E3 | FĂCUT 2026-12-22 |
+| E5 | 13 | Revizuire: aprobă, respinge, amână, în lot; respingerile nu reapar | E4 | FĂCUT 2026-12-22 |
+| S1 | toate | Zona Setări (`/settings`: cont, utilizatori, agenți AI, parametri, integrări, jurnal, sistem) și serverul MCP (`/mcp`) cu mai mulți agenți, fiecare cu token și drepturi proprii: `docs/project/Server_MCP.md` | E5 | FĂCUT 2026-12-22 |
+| P1 | 2 | Biblioteca de profiluri de site: recunoașterea platformei, sitemap-uri, evaluarea seturilor de selectori pe pagini reale, recomandare, profiluri salvate; unelte MCP: `docs/project/Profiluri_de_site.md` | — | FĂCUT 2026-12-22 (netestat pe site-uri reale) |
+| W1 | toate | Pregătirea pentru server web cu domeniu: adresa publică (Setări → Domeniu și server web / `PUBLIC_URL`), proxy de încredere (`TRUSTED_PROXY_HOPS`), verificarea publicării, `/healthz`, `wsgi.py`, fișiere în `deploy/`: `docs/project/Publicare_server_web.md` | S1 | FĂCUT 2026-12-22 (publicarea propriu-zisă: la proprietar) |
+| E6 | 15 | Export CSV WooCommerce, candidați aprobați, ca ciorne; trec în `exportat` | E5 | GATA DE ÎNCEPUT (formatul exact așteaptă exportul real, E0) |
 | E7 | 16 | Încărcare automată în panoucomanda.ro, cu jurnal și fără duplicate | E6, E0 §7.9 | BLOCAT (E6) |
 
 ### 3.1. Detaliile etapelor făcute
@@ -92,12 +95,88 @@ Teste: `tests/test_category_path_and_workflow.py`.
   - re-scanarea sursei proprii, ca produsele să aibă categorie;
   - corectarea brandului sursei proprii (B1).
 
+**B1 — Brandul corect**
+
+- Logica pură: `app/services/brand_resolution_service.py`.
+- Ordinea la scanare: `brand` din JSON-LD/microdata → alias confirmat găsit în titlu → selectorul configurat.
+  O valoare care e numele site-ului se respinge, cu excepția unui brand din dicționar.
+- **Valoare fixă pe site:** brandul dominant (≥ 90% din produse) apare în < 50% din titluri, iar ≥ 20% din
+  titluri au alt brand din dicționar. Produsele afectate primesc brandul din titlu sau rămân fără brand.
+  Fără dovada din dicționar nu se schimbă nimic (un site cu un singur brand rămâne neatins).
+- Se aplică automat după fiecare scanare (pe produsele scanate) și la cerere, pe sursă, la pasul 10
+  („Verificarea brandului pe surse”, cu previzualizare).
+- Pasul 10 arată și „Branduri găsite în titlurile proprii” (brand extern prezent în ≥ 3 titluri proprii),
+  cu adăugare manuală în dicționar.
+- Teste: `tests/test_brand_resolution.py`, plus clasele B1 din `tests/test_brand_catalog.py`.
+
+**E2 — Audit și pagini-țintă**
+
+- Modele: `app/models/discovery.py` (`SourceAudit`, `CategoryTargetPage`). Migrare `8d3f61a2b7c4`.
+- Logica: `app/services/source_audit_service.py`. Ecran: `/catalog/sources`, pasul 11.
+- Indicatori automați din produsele scanate, fără rețea: preț, brand, categorie, URL-uri de categorie,
+  diagnosticul B1. Decizia e a operatorului.
+- Un audit `aprobat` cere brand corect, pagini de produs și robots.txt respectat. Auditul cel mai recent
+  e în vigoare; sursele inactive nu intră.
+- Pagina-țintă trebuie să fie pe domeniul sursei. O categorie e „gata” cu pagini pe ≥ 2 site-uri aprobate.
+- Limită: indicatorul de URL-uri de categorie nu a prins cazul ibo-pompa.ro (D3). Verificarea paginilor
+  rămâne vizuală.
+- Teste: `tests/test_source_audits.py`.
+
+**E3 — Descoperirea**
+
+- Modele: `DiscoveryRun`, `DiscoverySighting`. Migrare `a4c9e2f17b30`.
+- Logica: `app/services/discovery_service.py`. Ecran: `/catalog/discovery`, pasul 12.
+- Se citesc doar linkurile din grila de produse a listării (WooCommerce, PrestaShop, Magento, Shopify,
+  OpenCart) sau din `ItemList`, plus paginarea `rel=next`. Restul site-ului nu se parcurge.
+- Politica de acces: robots.txt (inaccesibil → site sărit), pauza și volumul maxim din audit (implicit 1 s,
+  300 de cereri pe site și rulare).
+- Se păstrează doar aparițiile cu brand din dicționar și pereche activă. Produsul se salvează în
+  `competitor_products`, cu istoric de preț.
+- Codul de model: MPN, „SKU: …” din titlu, model din titlu (`title_model_code`), SKU. Nu se folosește
+  `extract_model`, pentru că prinde și puteri („2200 W”).
+- Rulează într-un fir separat; o singură rulare odată; se poate opri; rulările întrerupte de o repornire
+  devin `error`.
+- Teste: `tests/test_discovery.py` (site simulat).
+- Neverificat: rularea pe site-uri reale (`NOT_RUN`).
+
+**E4–E5 — Candidați și revizuire**
+
+- Modele: `DiscoveredCandidate`, `CandidateSighting`. Migrare `c71d5e09a8f2`.
+- Logica: `app/services/candidate_service.py`. Ecrane: candidații la pasul 12, revizuirea la `/catalog/review`
+  (pasul 13).
+- Grupare: K1 GTIN, K2 MPN, K3 cod de model cu titlu asemănător (≥ 0,72). Același site nu se unește.
+  GTIN-uri diferite → `conflict`.
+- R3: cod identic cu un produs propriu al brandului sau asociere confirmată → `existent`. Scor ≥ 0,60 fără
+  cod identic → `posibil existent`. Abatere de la specificație: scorul singur nu ascunde un candidat.
+- R4: uzanța (site-uri aprobate distincte) ≥ 2 → `propus`, altfel `sub prag`.
+- Decizii: `aprobat` doar pentru `propus` și `posibil existent`; `respins` rămâne și dacă aparițiile dispar;
+  `amanat` revine la gruparea următoare; decizia se poate anula.
+- Teste: `tests/test_candidates.py`.
+
+**S1 — Setări și server MCP**
+
+- Modele: `AppSetting`, `McpAgent`, `McpCall`. Migrare `e3a7f0c4d915`. Zona Setări are navigație proprie; rotița
+  și meniul utilizatorului sunt în bara de sus. Administrarea utilizatorilor: `user_admin_service.py`, fără
+  schimbarea drepturilor rolurilor. Setările: `app/services/settings_service.py`;
+  pragurile E2–E5 citesc de aici (implicitele sunt neschimbate).
+- MCP: `app/services/mcp/` (protocol JSON-RPC, 54 de unelte pe trei niveluri de drepturi, cereri interne ca
+  `mcp-agent`), endpoint `app/routes/mcp.py`. Oprit implicit; fiecare agent are tokenul (afișat o singură dată,
+  stocat ca hash) și drepturile lui.
+- Cu drepturi `complet`, `app_request` acoperă orice rută a aplicației; uneltele structurate acoperă fluxul
+  principal (surse → scanare → comparare → catalog → descoperire → revizuire).
+- Compatibilitate: nicio rută existentă nu își schimbă comportamentul. `/settings/` a fost adăugat la rutele
+  rezervate adminului, iar `/mcp` la rutele deschise (are autentificare proprie).
+- Teste: `tests/test_mcp.py`.
+- Server separat, neschimbat: `tools/mcp_server/` (stdio, doar citire).
+
 ## 4. Note pentru etapele următoare
 
-- **B1 înainte de E3.** Datele actuale au brandul greșit: tot site-ul propriu are „SPERONI”, iar
-  magazinuldepompe.ro are numele site-ului ca brand. Fără B1, descoperirea filtrează greșit.
-- **E2 fără pilot.** Tabelele și ecranul se pot face acum, cu date sintetice. Configurarea reală
-  așteaptă E0.
+- **Datele actuale (2026-12-22, din ecranele aplicației):** pasul 10 propune IBO, SPERONI, PROGARDEN și
+  ROTOR din titlurile proprii. magazinuldepompe.ro are numele site-ului la toate cele 251 de produse.
+  Sursa proprie are SPERONI la 100% din produse, dar doar în 31% din titluri: valoarea fixă se confirmă
+  după ce IBO intră în dicționar.
+- **E6:** exportă candidații `aprobat` în formatul din `Specificatie_CSV_WooCommerce.md` §3, ca ciorne,
+  și îi trece în `exportat`. Categoria din CSV este calea categoriei proprii.
 - **Competitori care sunt și furnizori.** Nu există încă un câmp separat. Propunerea este
   `competitors.is_supplier`, pentru un filtru și o ordonare a surselor. Se decide la E0.
 - **Conținut.** Nu se copiază automat descrieri sau imagini de pe site-urile externe (strategie §4).
@@ -108,4 +187,10 @@ Teste: `tests/test_category_path_and_workflow.py`.
 |---|---|---|---|---|
 | 2026-12-22 | M0, C1 | Meniu pe faze; categorie din breadcrumb | `unittest`: 23 OK | — |
 | 2026-12-22 | M0 | Fazele 3 și 5 în meniu, pași „în lucru” | `unittest` | — |
+| 2026-12-22 | W1 | Pregătire pentru server web: domeniu, proxy, verificări, `/healthz`, `wsgi.py`, gunicorn/systemd/nginx în `deploy/` | `unittest` OK (`tests/test_web_deploy.py`: 8) | gunicorn și nginx reale: NOT_RUN (nu sunt instalate local); publicarea: la proprietar |
+| 2026-12-22 | P1, M1 | Biblioteca de profiluri de site și optimizarea selectorilor (7 unelte MCP noi, 61 în total); meniul din stânga mai lat, un pas pe un rând | `unittest` 233 OK (`tests/test_site_profiles.py`: 13); migrarea `f5b8c2d6e413` pe bază temporară (upgrade, downgrade, re-upgrade, tabele preexistente; un singur head) | evaluare pe site-uri reale: NOT_RUN; aspectul în browser: NOT_RUN |
+| 2026-12-22 | S1 | Zona Setări (7 secțiuni, rotiță și meniu utilizator în bara de sus) și server MCP (`/mcp`) cu agenți multipli, 54 de unelte | `unittest` OK (`tests/test_mcp.py`); migrarea `e3a7f0c4d915` pe bază temporară (upgrade de la zero, downgrade, re-upgrade, tabele preexistente; un singur head) | conectarea unui client MCP real: NOT_RUN; `flask db upgrade` pe baza reală: NOT_RUN |
+| 2026-12-22 | B1, E2, E3, E4, E5 | Brand corect; audit și pagini-țintă; descoperire; candidați; revizuire. Pașii 11–13 activi în meniu | `unittest` 79 OK; migrările `8d3f61a2b7c4`, `a4c9e2f17b30`, `c71d5e09a8f2` pe bază temporară (upgrade, re-creare, downgrade, re-upgrade; un singur head); paginile live 200 | descoperire pe site-uri reale: NOT_RUN; `flask db upgrade` pe baza reală: NOT_RUN |
 | 2026-12-22 | E1a | Dicționar, categorii proprii, matrice; ecranul `/catalog/brands` | `unittest` 39 OK; migrare pe bază temporară: upgrade de la zero, upgrade de la `c4be7a91f230`, downgrade, re-upgrade; un singur head | `flask db upgrade` pe baza reală: NOT_RUN (aprobare); tabelele create de modul runtime-schema la repornire; ecranul live: 1 sursă proprie, 562 produse, 0 cu categorie |
+| 2026-12-22 | G1 | Ghid de lucru: bara „Urmează”, stare pe pașii din meniu, card în dashboard, ajutor pe pas (`guide_service.py`) | `unittest` 166 OK (`tests/test_guide.py`: 25); paginile live 200 pe bază sintetică; fără migrări | aspectul în browser: NOT_RUN; măsurat pe baza reală: NOT_RUN |
+| 2026-12-22 | G2 | Scanare: prețul cunoscut nu se mai șterge când pagina nu are preț; alerta `pret_alerta` pornește și la scanare; salvarea într-un singur loc (`scrape_store_service.py`); `job_id` unic; erorile arată doar tipul; indicator de sănătate pe sursă; eliminat `run_scraping_job` (cod mort) | `unittest` 182 OK (`tests/test_scrape_store.py`: 16, cu fir real de scanare și scanarea de pagină înlocuită); fără migrări | scanare pe site-uri reale: NOT_RUN; `respect_robots` din configurare rămâne neutilizat (decizie de proprietar) |

@@ -153,6 +153,79 @@
   </div>
 </section>
 
+<!-- Branduri găsite în titlurile proprii -->
+{% if d.title_proposals %}
+<section class="card mb-4" id="din-titluri">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span>Branduri găsite în titlurile proprii</span>
+    <span class="small text-muted">apar ca brand pe alte site-uri și în cel puțin 3 titluri ale noastre</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead><tr><th>Brand</th><th class="text-end">Titluri proprii</th><th class="text-end">Produse externe</th><th style="width:170px;"></th></tr></thead>
+      <tbody>
+        {% for row in d.title_proposals %}
+        <tr>
+          <td><strong>{{ row.variant }}</strong></td>
+          <td class="text-end">{{ row.own_titles }}</td>
+          <td class="text-end">{{ row.external }}</td>
+          <td>
+            <form method="post" action="{{ url_for('catalog.brand_add') }}">
+              {{ csrf() }}<input type="hidden" name="anchor" value="#din-titluri"><input type="hidden" name="name" value="{{ row.variant }}">
+              <button class="btn btn-primary btn-pill btn-sm" type="submit">Adaugă ca brand</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+<!-- Verificarea brandului pe surse -->
+<section class="card mb-4" id="verificare-brand">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span>Verificarea brandului pe surse</span>
+    <span class="small text-muted">numele site-ului și valorile fixe pe tot site-ul se înlocuiesc cu brandul din titlu</span>
+  </div>
+  <div class="card-body small text-muted pb-0">
+    Ordinea recomandată: adaugă brandurile lipsă în dicționar, apoi aplică corecția, apoi „Recalculează”.
+    Produsele fără un brand din dicționar în titlu rămân fără brand și nu intră în descoperire.
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead><tr><th>Sursă</th><th class="text-end">Produse</th><th>Brand dominant</th><th>Diagnostic</th><th class="text-end">Schimbări</th><th style="width:150px;"></th></tr></thead>
+      <tbody>
+        {% for check in d.source_checks %}{% set p = check.plan %}
+        <tr>
+          <td><strong>{{ check.competitor.internal_code }}</strong> <span class="small text-muted">{{ check.competitor.display_name }}</span></td>
+          <td class="text-end">{{ p.total }}</td>
+          <td>{% if p.dominant %}{{ p.dominant }} <span class="small text-muted">{{ (p.dominant_share * 100)|round|int }}% din produse · {{ (p.dominant_in_titles * 100)|round|int }}% în titlu</span>{% else %}—{% endif %}</td>
+          <td class="small">
+            {% if p.fixed_value %}<span class="badge bg-warning text-dark">valoare fixă pe site</span>{% endif %}
+            {% if p.site_name_hits %}<span class="badge bg-warning text-dark">numele site-ului: {{ p.site_name_hits }}</span>{% endif %}
+            {% if not p.fixed_value and not p.site_name_hits %}<span class="text-muted">fără problemă detectată</span>{% endif %}
+            {% if check.examples %}<div class="text-muted mt-1">{% for pid, old, new in check.examples %}{{ old or '—' }} → {{ new or 'fără brand' }}{% if not loop.last %} · {% endif %}{% endfor %}</div>{% endif %}
+          </td>
+          <td class="text-end">{{ p.changes|length }}{% if p.cleared %} <span class="small text-muted">({{ p.cleared }} golite)</span>{% endif %}</td>
+          <td>
+            {% if p.changes %}
+            <form method="post" action="{{ url_for('catalog.source_brands', code=check.competitor.internal_code) }}">
+              {{ csrf() }}
+              <button class="btn btn-primary btn-pill btn-sm" type="submit">Aplică corecția</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-muted">Nicio sursă cu produse.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
 <div class="row g-4">
   <!-- Dicționarul -->
   <div class="col-lg-7">
@@ -160,21 +233,32 @@
       <div class="card-header">Dicționarul de branduri</div>
       <div class="table-responsive">
         <table class="table table-hover mb-0">
-          <thead><tr><th>Brand</th><th>Alias-uri confirmate</th><th class="text-end">Proprii</th><th class="text-end">Externe</th><th class="text-end">Categorii</th></tr></thead>
+          <thead><tr><th>Brand</th><th>Alias-uri confirmate</th><th class="text-end">Proprii</th><th class="text-end" title="Produse proprii care au brandul scris în titlu">În titluri proprii</th><th class="text-end">Externe</th><th class="text-end">Categorii</th></tr></thead>
           <tbody>
             {% for row in d.brands %}
             <tr>
               <td><strong>{{ row.brand.name }}</strong></td>
               <td class="small">{{ row.aliases|join(', ') or '—' }}</td>
               <td class="text-end">{{ row.own_products }}</td>
+              <td class="text-end {% if row.own_products and row.own_in_titles * 2 < row.own_products %}text-warning fw-bold{% endif %}">{{ row.own_in_titles }}</td>
               <td class="text-end">{{ row.external_products }}</td>
               <td class="text-end">{{ row.pairs }}</td>
             </tr>
             {% else %}
-            <tr><td colspan="5" class="text-muted">Dicționarul e gol. Apasă „Recalculează din sursele proprii”.</td></tr>
+            <tr><td colspan="6" class="text-muted">Dicționarul e gol. Apasă „Recalculează din sursele proprii”.</td></tr>
             {% endfor %}
           </tbody>
         </table>
+      </div>
+      <div class="card-body border-top">
+        <form method="post" action="{{ url_for('catalog.brand_add') }}" class="row g-2 align-items-end">
+          {{ csrf() }}<input type="hidden" name="anchor" value="#branduri">
+          <div class="col-md-10">
+            <label class="form-label small fw-bold">Adaugă manual un brand pe care îl vindem</label>
+            <input type="text" name="name" class="form-control form-control-sm" placeholder="ex: IBO" required>
+          </div>
+          <div class="col-md-2"><button class="btn btn-soft btn-pill btn-sm w-100" type="submit">Adaugă</button></div>
+        </form>
       </div>
       {% if d.brands|length > 1 %}
       <div class="card-body border-top">

@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+
+{% block title %}Surse auditate și pagini-țintă | Scan Pret{% endblock %}
+
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+{% macro pct(value) %}{{ (value * 100)|round|int }}%{% endmacro %}
+
+{% block content %}
+<section class="card mb-4">
+  <div class="card-body">
+    <span class="eyebrow">3 · Descoperire produse noi · pasul 11</span>
+    <h2 class="h4 mb-2">Surse auditate și pagini-țintă</h2>
+    <p class="text-muted mb-0">
+      Un site intră în descoperire doar după un audit <strong>aprobat</strong>: brand real (nu numele site-ului),
+      pagini de produs (nu de categorie), robots.txt respectat. Apoi îi legi URL-urile de categorie de
+      categoriile noastre. O categorie e gata de descoperire când are pagini-țintă pe cel puțin
+      {% if not schema_missing %}{{ data.usage_min }}{% else %}2{% endif %} site-uri aprobate.
+    </p>
+  </div>
+</section>
+
+{% if schema_missing %}
+<div class="alert alert-warning">{{ migration_hint }}</div>
+{% else %}
+{% set d = data %}
+
+<!-- Auditul surselor -->
+<section class="card mb-4" id="audit">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span>Auditul surselor externe</span>
+    <span class="small text-muted">{{ d.approved_count }} aprobate din {{ d.sources|length }} · indicatorii vin din produsele deja scanate</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table mb-0 align-top">
+      <thead><tr><th>Sursă</th><th>Indicatori automați</th><th>Audit în vigoare</th><th style="min-width:380px;">Audit nou</th></tr></thead>
+      <tbody>
+        {% for row in d.sources %}{% set c = row.competitor %}{% set i = row.indicators %}{% set a = row.audit %}
+        <tr id="sursa-{{ c.id }}">
+          <td>
+            <strong>{{ c.internal_code }}</strong><br>
+            <span class="small">{{ c.display_name }}</span><br>
+            <a class="small" href="{{ url_for('scraping.config_view', code=c.internal_code) }}">configurare scanare</a>
+            {% if not c.is_active %}<br><span class="badge bg-secondary">inactiv</span>{% endif %}
+          </td>
+          <td class="small">
+            {% if i.total %}
+              {{ i.total }} produse · preț {{ pct(i.with_price) }} · brand {{ pct(i.with_brand) }} · categorie {{ pct(i.with_category) }}<br>
+              URL-uri de categorie: {{ pct(i.category_like_urls) }}
+              {% if i.brand_fixed_value %}<br><span class="badge bg-warning text-dark">brand fix pe site</span>{% endif %}
+              {% if i.brand_site_name_hits %}<br><span class="badge bg-warning text-dark">numele site-ului ca brand: {{ i.brand_site_name_hits }}</span>{% endif %}
+              {% if i.brand_changes %}<br><a href="{{ url_for('catalog.brands') }}#verificare-brand">{{ i.brand_changes }} branduri de corectat la pasul 10</a>{% endif %}
+              <br>Brand: {% if i.brand_ok %}<span class="text-success">pare corect</span>{% else %}<span class="text-warning">de verificat</span>{% endif %}
+              · Pagini: {% if i.product_pages_ok %}<span class="text-success">par de produs</span>{% else %}<span class="text-warning">de verificat</span>{% endif %}
+            {% else %}
+              <span class="text-muted">Nescanat încă. Scanează 5–10 pagini de produs la pasul 2.</span>
+            {% endif %}
+          </td>
+          <td class="small">
+            {% if a %}
+              <span class="badge {% if a.status == 'aprobat' %}bg-success{% else %}bg-warning text-dark{% endif %}">{{ a.status }}</span>
+              {{ a.created_at.strftime('%Y-%m-%d') }}{% if a.audited_by %} · {{ a.audited_by }}{% endif %}<br>
+              {% if a.structured_data %}Date structurate: {{ a.structured_data }}<br>{% endif %}
+              {% if a.delay_seconds is not none %}Pauză {{ a.delay_seconds }} s{% endif %}{% if a.max_requests_per_run %} · max {{ a.max_requests_per_run }} cereri/rulare{% endif %}
+              {% if a.notes %}<div class="text-muted">{{ a.notes }}</div>{% endif %}
+              {% if row.history > 1 %}<div class="text-muted">{{ row.history }} audituri în istoric</div>{% endif %}
+            {% else %}
+              <span class="text-muted">neauditat</span>
+            {% endif %}
+          </td>
+          <td>
+            <form method="post" action="{{ url_for('catalog.source_audit', competitor_id=c.id) }}" class="row g-1 small">
+              {{ csrf() }}
+              <div class="col-12 d-flex flex-wrap gap-3">
+                <label><input type="checkbox" name="brand_ok" value="1" {% if (a and a.brand_ok) or (not a and i.brand_ok) %}checked{% endif %}> brand corect</label>
+                <label><input type="checkbox" name="product_pages_ok" value="1" {% if (a and a.product_pages_ok) or (not a and i.product_pages_ok) %}checked{% endif %}> pagini de produs</label>
+                <label><input type="checkbox" name="robots_respected" value="1" {% if not a or a.robots_respected %}checked{% endif %}> robots.txt respectat</label>
+              </div>
+              <div class="col-6"><input class="form-control form-control-sm" name="structured_data" placeholder="Date structurate: Product, brand, mpn…" value="{{ a.structured_data if a and a.structured_data else '' }}"></div>
+              <div class="col-3"><input class="form-control form-control-sm" name="delay_seconds" placeholder="pauză s" value="{{ a.delay_seconds if a and a.delay_seconds is not none else '' }}"></div>
+              <div class="col-3"><input class="form-control form-control-sm" name="max_requests_per_run" placeholder="max cereri" value="{{ a.max_requests_per_run if a and a.max_requests_per_run else '' }}"></div>
+              <div class="col-12"><input class="form-control form-control-sm" name="notes" placeholder="Observații"></div>
+              <div class="col-12 d-flex gap-2">
+                <button class="btn btn-primary btn-pill btn-sm" type="submit" name="status" value="aprobat">Aprobă</button>
+                <button class="btn btn-soft btn-pill btn-sm" type="submit" name="status" value="de corectat">De corectat</button>
+              </div>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" class="text-muted">Nicio sursă externă. Adaug-o la pasul 1, cu tipul „Competitor”.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- Paginile-țintă -->
+<section class="card mb-4" id="pagini-tinta">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span>Pagini-țintă pe categorie proprie</span>
+    <span class="small text-muted">gata = pagini active pe cel puțin {{ d.usage_min }} site-uri aprobate</span>
+  </div>
+  {% if d.categories and d.sources %}
+  <div class="card-body border-bottom">
+    <form method="post" action="{{ url_for('catalog.target_add') }}" class="row g-2 align-items-end">
+      {{ csrf() }}
+      <div class="col-md-3">
+        <label class="form-label small fw-bold">Categoria noastră</label>
+        <select name="category_id" class="form-select form-select-sm" required>
+          {% for category in d.categories %}<option value="{{ category.id }}">{{ category.path }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-bold">Site</label>
+        <select name="competitor_id" class="form-select form-select-sm" required>
+          {% for row in d.sources %}<option value="{{ row.competitor.id }}">{{ row.competitor.internal_code }} · {{ row.competitor.display_name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-bold">URL-ul paginii de pe site</label>
+        <input type="url" name="url" class="form-control form-control-sm" placeholder="https://site.ro/categorie/pompe-submersibile/" required>
+      </div>
+      <div class="col-md-1">
+        <label class="form-label small fw-bold">Tip</label>
+        <select name="kind" class="form-select form-select-sm">{% for kind in d.target_kinds %}<option value="{{ kind }}">{{ kind }}</option>{% endfor %}</select>
+      </div>
+      <div class="col-md-2"><button class="btn btn-primary btn-pill btn-sm w-100" type="submit">Adaugă</button></div>
+    </form>
+  </div>
+  {% elif not d.categories %}
+  <div class="card-body text-muted small">Nu există încă categorii proprii. Scanează sursa proprie și apasă „Recalculează” la pasul 10.</div>
+  {% endif %}
+  <div class="table-responsive">
+    <table class="table mb-0">
+      <thead><tr><th>Categorie proprie</th><th>Site-uri</th><th>Pagini</th></tr></thead>
+      <tbody>
+        {% for row in d.coverage %}
+        <tr>
+          <td>
+            <strong>{{ row.category.path }}</strong><br>
+            {% if row.ready %}<span class="badge bg-success">gata de descoperire</span>
+            {% else %}<span class="badge bg-secondary">{{ row.approved_sites|length }} / {{ d.usage_min }} site-uri aprobate</span>{% endif %}
+          </td>
+          <td class="small">{{ row.sites|length }} active · {{ row.approved_sites|length }} aprobate</td>
+          <td class="small">
+            {% for page in row.pages %}
+            <div class="d-flex align-items-center gap-2 mb-1 {% if not page.is_active %}text-muted{% endif %}">
+              <span class="badge bg-light text-dark">{{ page.competitor.internal_code }}</span>
+              <span class="badge bg-light text-dark">{{ page.kind }}</span>
+              <a href="{{ page.url }}" target="_blank" rel="noopener noreferrer" class="text-truncate" style="max-width:420px;">{{ page.url }}</a>
+              <form method="post" action="{{ url_for('catalog.target_active', page_id=page.id) }}">
+                {{ csrf() }}<input type="hidden" name="active" value="{{ '0' if page.is_active else '1' }}">
+                <button class="btn btn-soft btn-pill btn-sm" type="submit">{{ 'Dezactivează' if page.is_active else 'Activează' }}</button>
+              </form>
+              <form method="post" action="{{ url_for('catalog.target_delete', page_id=page.id) }}">
+                {{ csrf() }}<button class="btn btn-soft btn-pill btn-sm" type="submit">Șterge</button>
+              </form>
+            </div>
+            {% endfor %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="3" class="text-muted">Nicio pagină-țintă. Adaugă pentru fiecare categorie URL-urile de categorie corespunzătoare de pe site-urile din domeniu.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

@@ -34,6 +34,13 @@ class Config:
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
     SESSION_COOKIE_SECURE = os.getenv("SESSION_COOKIE_SECURE", "false").lower() in {"1", "true", "yes", "on"}
+    # Publicare pe server web (vezi docs/project/Publicare_server_web.md).
+    # PUBLIC_URL: adresa publică, de ex. https://scan.domeniu.ro. Se poate schimba și din Setări → Domeniu.
+    PUBLIC_URL = os.getenv("PUBLIC_URL", "").strip().rstrip("/")
+    # Câte proxy-uri (nginx, Cloudflare...) stau în fața aplicației. 0 = acces direct.
+    # Cu valoare > 0 se citesc X-Forwarded-For/Proto/Host: IP-ul real al clientului și https.
+    TRUSTED_PROXY_HOPS = int(os.getenv("TRUSTED_PROXY_HOPS", "0") or 0)
+    PREFERRED_URL_SCHEME = "https" if PUBLIC_URL.startswith("https://") else "http"
     WTF_CSRF_ENABLED = True
     WTF_CSRF_TIME_LIMIT = 3600
     MAX_CONTENT_LENGTH = 25 * 1024 * 1024

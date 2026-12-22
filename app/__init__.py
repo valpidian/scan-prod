@@ -27,6 +27,7 @@ def create_app(config_object=Config):
     Path(app.config["LOG_FOLDER"]).mkdir(parents=True, exist_ok=True)
     Path("instance").mkdir(parents=True, exist_ok=True)
 
+    _apply_proxy_fix(app)
     db.init_app(app)
 
     from app.extensions import csrf, limiter, migrate
@@ -64,6 +65,18 @@ def _validate_security_config(config):
         raise RuntimeError("SECRET_KEY must be configured before starting the application.")
     if secret_key.strip().lower().startswith("change-me") or secret_key == "dev-secret-key-change-me":
         raise RuntimeError("SECRET_KEY is a placeholder. Configure a unique, stable secret.")
+
+
+def _apply_proxy_fix(app):
+    """În spatele unui proxy (nginx), IP-ul clientului și schema https vin din antetele X-Forwarded-*.
+
+    Se aplică doar cu TRUSTED_PROXY_HOPS > 0: fără proxy, antetele ar putea fi falsificate de client.
+    """
+    hops = int(app.config.get("TRUSTED_PROXY_HOPS") or 0)
+    if hops > 0:
+        from werkzeug.middleware.proxy_fix import ProxyFix
+
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=hops, x_proto=hops, x_host=hops, x_port=hops, x_prefix=hops)
 
 
 def _is_migration_command():
@@ -107,6 +120,10 @@ def _cleanup_stale_jobs():
                 j.status = "error"
                 j.finished_at = datetime.utcnow()
             db.session.commit()
+        from sqlalchemy import inspect as _inspect
+        if _inspect(db.engine).has_table("discovery_runs"):
+            from app.services.discovery_service import mark_stale_runs
+            mark_stale_runs()
     except Exception as exc:
         from app.utils.logging_helpers import get_named_logger
         get_named_logger("error").warning("cleanup_stale_jobs failed: %s", exc)
@@ -236,7 +253,7 @@ def register_context_processors(app):
                 "title": "Scanare site-uri",
                 "subtitle": "URL-uri, selectori, produse și categorii",
                 "url": url_for("scraping.index"),
-                "endpoints": {"scraping.index", "scraping.config_view"},
+                "endpoints": {"scraping.index", "scraping.config_view", "site_profiles.library", "site_profiles.source"},
             },
             {
                 "phase": "1 · Obținerea produselor",
@@ -302,12 +319,30 @@ def register_context_processors(app):
                 "url": url_for("catalog.brands"),
                 "endpoints": {"catalog.brands"},
             },
-            _planned_step("3 · Descoperire produse noi", 11, "Surse auditate și pagini-țintă",
-                          "Site-uri aprobate, URL-uri de categorie", "E2"),
-            _planned_step("3 · Descoperire produse noi", 12, "Produse propuse",
-                          "Branduri noastre, uzuale (≥ 2 site-uri)", "E3–E4"),
-            _planned_step("3 · Descoperire produse noi", 13, "Revizuire și aprobare",
-                          "Aprobă, respinge, amână", "E5"),
+            {
+                "phase": "3 · Descoperire produse noi",
+                "number": 11,
+                "title": "Surse auditate și pagini-țintă",
+                "subtitle": "Site-uri aprobate, URL-uri de categorie",
+                "url": url_for("catalog.sources"),
+                "endpoints": {"catalog.sources"},
+            },
+            {
+                "phase": "3 · Descoperire produse noi",
+                "number": 12,
+                "title": "Produse propuse",
+                "subtitle": "Apariții, candidați uzuali (≥ 2 site-uri)",
+                "url": url_for("catalog.discovery"),
+                "endpoints": {"catalog.discovery"},
+            },
+            {
+                "phase": "3 · Descoperire produse noi",
+                "number": 13,
+                "title": "Revizuire și aprobare",
+                "subtitle": "Aprobă, respinge, amână, în lot",
+                "url": url_for("catalog.review"),
+                "endpoints": {"catalog.review"},
+            },
             {
                 "phase": "4 · Rezultate",
                 "number": 14,
@@ -322,12 +357,15 @@ def register_context_processors(app):
                           "În panoucomanda.ro, cu jurnal", "E7"),
         ]
 
+        from app.services.guide_service import guide_for_request
+
         sidebar_competitors = Competitor.query.order_by(Competitor.internal_code.asc()).all()
 
         return {
             "recent_notifications": recent_notifications(),
             "unread_notifications": unread_notifications(),
             "workflow_steps": workflow_steps,
+            "guide": guide_for_request(workflow_steps),
             "sidebar_competitors": sidebar_competitors,
             "current_user": g.get("current_user"),
         }

@@ -1,0 +1,48 @@
+/* Ghidul de lucru: bara „Urmează” de sub topbar, marcajele din meniu, cardul din dashboard. */
+.guide-bar {
+  margin: 0 0 1rem;
+  border: 1px solid rgba(37, 99, 235, 0.25);
+  border-left: 4px solid #2563eb;
+  border-radius: 14px;
+  background: rgba(37, 99, 235, 0.06);
+  padding: 0.7rem 1rem;
+}
+.guide-bar[hidden] { display: none; }
+.guide-bar.guide-level-warn { border-color: rgba(217, 119, 6, 0.35); border-left-color: #d97706; background: rgba(217, 119, 6, 0.07); }
+.guide-bar.guide-level-done { border-color: rgba(22, 163, 74, 0.3); border-left-color: #16a34a; background: rgba(22, 163, 74, 0.07); }
+.guide-bar.guide-level-active { border-left-color: #7c3aed; background: rgba(124, 58, 237, 0.07); }
+.guide-bar-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.guide-bar-copy { flex: 1 1 320px; min-width: 0; }
+.guide-bar-kicker { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: #475569; }
+.guide-bar-message { margin: 0.1rem 0 0; color: #0f172a; }
+.guide-bar-actions { display: flex; align-items: center; gap: 0.5rem; }
+.guide-bar-close { border: 0; background: transparent; color: #64748b; font-size: 1.1rem; line-height: 1; padding: 0.2rem 0.45rem; border-radius: 8px; }
+.guide-bar-close:hover { background: rgba(15, 23, 42, 0.08); color: #0f172a; }
+.guide-help { margin-top: 0.5rem; font-size: 0.9rem; }
+.guide-help summary { cursor: pointer; color: #1d4ed8; width: fit-content; }
+.guide-help dl { margin: 0.5rem 0 0; display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 0.9rem; }
+.guide-help dt { font-weight: 600; color: #334155; }
+.guide-help dd { margin: 0; color: #334155; }
+
+/* Starea pașilor în meniul din stânga */
+.workflow-step-state {
+  margin-left: auto; align-self: center; flex-shrink: 0;
+  min-width: 1.4rem; height: 1.4rem; padding: 0 0.4rem; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 0.7rem; font-weight: 700;
+}
+.workflow-step-state.is-done { background: rgba(34, 197, 94, 0.2); color: #86efac; }
+.workflow-step-state.is-todo { background: rgba(251, 191, 36, 0.22); color: #fde68a; }
+.workflow-step-state.is-active { background: rgba(167, 139, 250, 0.25); color: #ddd6fe; }
+.workflow-step-card.is-next { box-shadow: inset 0 0 0 1px rgba(147, 197, 253, 0.7); }
+.workflow-next-tag { display: inline-block; margin-top: 0.15rem; font-size: 0.65rem; color: #bfdbfe; }
+
+/* Cardul din dashboard */
+.guide-card-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
+.guide-card-steps li { display: flex; align-items: center; gap: 0.6rem; font-size: 0.9rem; }
+.guide-card-steps .guide-dot { width: 0.75rem; height: 0.75rem; border-radius: 50%; background: #cbd5e1; flex-shrink: 0; }
+.guide-card-steps .guide-dot.is-done { background: #16a34a; }
+.guide-card-steps .guide-dot.is-todo { background: #f59e0b; }
+.guide-card-steps .guide-dot.is-active { background: #7c3aed; }
+.guide-card-steps a { color: inherit; text-decoration: none; }
+.guide-card-steps a:hover { text-decoration: underline; }

@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% block title %}Profil și optimizare {{ competitor.internal_code }} | Scan Pret{% endblock %}
+
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+{% macro pct(v) %}{{ (v * 100)|round|int }}%{% endmacro %}
+{% macro score_badge(v) %}<span class="badge {% if v >= 0.9 %}bg-success{% elif v >= 0.5 %}bg-warning text-dark{% else %}bg-danger{% endif %}">{{ pct(v) }}</span>{% endmacro %}
+
+{% block content %}
+<div class="d-flex align-items-center gap-2 mb-3">
+  <a href="{{ url_for('scraping.config_view', code=competitor.internal_code) }}" class="btn btn-soft btn-sm btn-pill"><i class="fas fa-arrow-left"></i></a>
+  <h4 class="mb-0"><i class="fas fa-wand-magic-sparkles me-2"></i>Profil și optimizare — <code>{{ competitor.internal_code }}</code>
+    <small class="text-muted fw-normal ms-1">{{ competitor.display_name }}</small></h4>
+  <a class="ms-auto btn btn-soft btn-sm btn-pill" href="{{ url_for('site_profiles.library') }}"><i class="fas fa-book me-1"></i>Biblioteca de profiluri</a>
+</div>
+
+{% if not ready %}<div class="alert alert-warning">{{ migration_hint }}</div>{% endif %}
+
+<div class="row g-4 mb-4">
+  <!-- 1. Recunoaștere -->
+  <div class="col-lg-5">
+    <section class="card h-100">
+      <div class="card-header"><strong>1 · Platforma site-ului</strong></div>
+      <div class="card-body">
+        {% if detection %}
+          <div class="h5 mb-1">{% if detection.platform %}{{ platforms[detection.platform].label }}{% else %}necunoscută{% endif %}
+            <span class="small text-muted">· încredere {{ pct(detection.confidence) }}</span></div>
+          <div class="small text-muted mb-2">recunoscută la {{ detection.detected_at.strftime('%Y-%m-%d %H:%M') }} UTC</div>
+          {% set flags = detection.structured_flags %}
+          <div class="d-flex flex-wrap gap-1 mb-2">
+            {% for key, label in [('jsonld_product', 'JSON-LD Product'), ('jsonld_breadcrumb', 'Breadcrumb'), ('microdata_product', 'Microdata'), ('og_product', 'OpenGraph produs')] %}
+              <span class="badge {{ 'bg-success' if flags.get(key) else 'bg-light text-muted' }}">{{ label }}</span>
+            {% endfor %}
+          </div>
+          {% if detection.evidence_list %}
+          <details class="small mb-2"><summary>Indicii ({{ detection.evidence_list|length }})</summary>
+            <ul class="mb-0 ps-3">{% for e in detection.evidence_list %}<li>{{ e }}</li>{% endfor %}</ul></details>
+          {% endif %}
+          <div class="small"><strong>Sitemap-uri găsite:</strong>
+            {% for sm in detection.sitemap_list %}
+              <div><code>{{ sm.url }}</code> <span class="text-muted">· {{ sm.kind }} · din {{ sm.origin }}</span></div>
+            {% else %}<span class="text-muted">niciunul</span>{% endfor %}
+          </div>
+          {% if detection.sitemap_list %}<div class="small text-muted mt-1">Le imporți din <a href="{{ url_for('scraping.config_view', code=competitor.internal_code) }}">Scanare → Sitemap</a>.</div>{% endif %}
+        {% else %}
+          <p class="text-muted small">Încă nerecunoscută. Se citesc prima pagină și o pagină de produs, plus robots.txt și sitemap-urile tipice.</p>
+        {% endif %}
+        <form method="post" action="{{ url_for('site_profiles.detect', code=competitor.internal_code) }}" class="mt-3">
+          {{ csrf() }}<button class="btn btn-primary btn-pill btn-sm" type="submit" {% if not ready %}disabled{% endif %}><i class="fas fa-search me-1"></i>{{ 'Recunoaște din nou' if detection else 'Recunoaște platforma' }}</button>
+        </form>
+      </div>
+    </section>
+  </div>
+
+  <!-- 2. Evaluare -->
+  <div class="col-lg-7">
+    <section class="card h-100">
+      <div class="card-header"><strong>2 · Evaluează selectorii pe pagini reale</strong></div>
+      <div class="card-body">
+        <p class="small text-muted">Se descarcă un eșantion de pagini de produs ale sursei, o singură dată, cu pauza din configurarea ei.
+          Pe aceleași pagini se compară: configurarea actuală, datele structurate (JSON-LD), profilul platformei și profilurile salvate.
+          Nu se salvează nimic până nu aplici.</p>
+        <form method="post" action="{{ url_for('site_profiles.evaluate', code=competitor.internal_code) }}" class="row g-2">
+          {{ csrf() }}
+          <div class="col-md-4"><label class="edit-label" for="e-size">Pagini în eșantion</label>
+            <input type="number" class="form-control" id="e-size" name="sample_size" min="1" max="20" value="5"></div>
+          <div class="col-md-8 d-flex align-items-end"><div class="form-check">
+            <input class="form-check-input" type="checkbox" id="e-auto" name="include_auto" value="1" checked>
+            <label class="form-check-label" for="e-auto">Include și propunerea automată (o cerere în plus)</label></div></div>
+          <div class="col-12"><label class="edit-label" for="e-urls">URL-uri anume (opțional, câte unul pe rând)</label>
+            <textarea class="form-control form-control-sm" id="e-urls" name="urls" rows="2" placeholder="Gol = se aleg din URL-urile sursei ({{ url_count }})"></textarea></div>
+          <div class="col-12"><button class="btn btn-primary btn-pill btn-sm" type="submit" {% if not url_count %}title="Sursa nu are URL-uri: completează câmpul de mai sus"{% endif %}><i class="fas fa-vial me-1"></i>Evaluează</button></div>
+        </form>
+      </div>
+    </section>
+  </div>
+</div>
+
+{% if evaluation %}
+<section class="card mb-4" id="rezultat">
+  <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <strong>Rezultatul evaluării · {{ evaluation.pages }} pagini</strong>
+    <span class="small">Scor combinat recomandat: {{ score_badge(evaluation.combined) }} · actual: {{ score_badge(evaluation.overall.get('Configurarea actuală', 0)) }}</span>
+  </div>
+  <div class="card-body">
+    {% if evaluation.errors %}<div class="alert alert-warning small py-2">Pagini nedescărcate: {{ evaluation.errors|length }}
+      <details><summary>detalii</summary>{% for e in evaluation.errors %}<div><code>{{ e.url }}</code> — {{ e.error }}</div>{% endfor %}</details></div>{% endif %}
+
+    <form method="post" action="{{ url_for('site_profiles.apply_selectors', code=competitor.internal_code) }}">
+      {{ csrf() }}
+      <div class="table-responsive">
+        <table class="table table-sm align-top">
+          <thead><tr><th style="width:40px;">Aplică</th><th>Câmp</th><th>Recomandat</th><th>Toate seturile (scor · exemple)</th></tr></thead>
+          <tbody>
+            {% for f in fields %}{% set rec = evaluation.recommended.get(f) %}
+            <tr>
+              <td><input class="form-check-input" type="checkbox" name="use_{{ f }}" value="1" {% if rec and rec.improves %}checked{% endif %}></td>
+              <td><strong>{{ labels[f] }}</strong></td>
+              <td style="min-width:260px;">
+                {% if rec %}
+                  <input type="text" class="form-control form-control-sm font-monospace" name="sel_{{ f }}" value="{{ rec.selector }}" placeholder="(automat)">
+                  <div class="small mt-1">{{ score_badge(rec.score) }} din <em>{{ rec.set }}</em>
+                    {% if rec.improves %}<span class="text-success">· mai bun decât actualul ({{ pct(rec.current_score) }})</span>{% else %}<span class="text-muted">· egal cu actualul</span>{% endif %}</div>
+                {% endif %}
+              </td>
+              <td class="small">
+                {% for row in evaluation.fields[f]|sort(attribute='score', reverse=True) %}
+                  <div class="mb-1">{{ score_badge(row.score) }} <strong>{{ row.set }}</strong>
+                    <code class="ms-1">{{ row.selector or '(automat)' }}</code>
+                    {% if row.examples %}<span class="text-muted">· {{ row.examples|join(' | ') }}</span>{% endif %}
+                    {% if row.warning %}<span class="text-danger">· {{ row.warning }}</span>{% endif %}
+                  </div>
+                {% endfor %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <button class="btn btn-success btn-pill btn-sm" type="submit"><i class="fas fa-check me-1"></i>Aplică selectorii bifați</button>
+      <span class="small text-muted ms-2">Gol = automat (brandul din date structurate și titlu, categoria din breadcrumb).</span>
+    </form>
+    <div class="small text-muted mt-2">Pagini evaluate: {% for u in evaluation.urls %}<a href="{{ u }}" target="_blank" rel="noopener noreferrer">{{ loop.index }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</div>
+  </div>
+</section>
+{% endif %}
+
+<div class="row g-4">
+  <!-- 3. Profil gata făcut -->
+  <div class="col-lg-6">
+    <section class="card h-100">
+      <div class="card-header"><strong>3 · Aplică un profil din bibliotecă</strong></div>
+      <div class="card-body">
+        <form method="post" action="{{ url_for('site_profiles.apply_profile', code=competitor.internal_code) }}" class="row g-2">
+          {{ csrf() }}
+          <div class="col-12"><select class="form-select form-select-sm" name="profile">
+            {% for c in choices %}<option value="{{ c.key }}" {% if detection and c.platform == detection.platform and c.kind == 'platformă' %}selected{% endif %}>{{ c.kind }} · {{ c.name }}</option>{% endfor %}
+          </select></div>
+          <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" id="p-filter" name="with_url_filter" value="1" checked>
+            <label class="form-check-label small" for="p-filter">Pune și filtrul de URL al profilului, dacă sursa nu are unul</label></div></div>
+          <div class="col-12"><button class="btn btn-soft btn-pill btn-sm" type="submit" onclick="return confirm('Selectorii actuali ai sursei se înlocuiesc. Continui?');">Aplică profilul</button></div>
+        </form>
+        <p class="small text-muted mt-2 mb-0">După aplicare, evaluează din nou ca să vezi pe paginile sursei dacă e mai bun.</p>
+      </div>
+    </section>
+  </div>
+
+  <!-- 4. Salvare -->
+  <div class="col-lg-6">
+    <section class="card h-100">
+      <div class="card-header"><strong>4 · Salvează configurarea ca profil</strong></div>
+      <div class="card-body">
+        <div class="small mb-2">Selectorii actuali:
+          {% for f in fields %}<div><span class="text-muted">{{ labels[f] }}:</span> <code>{{ current[f] or '(automat)' }}</code></div>{% endfor %}
+        </div>
+        <form method="post" action="{{ url_for('site_profiles.save_profile', code=competitor.internal_code) }}" class="row g-2">
+          {{ csrf() }}<input type="hidden" name="quality" value="{{ evaluation_json }}">
+          <div class="col-md-6"><input type="text" class="form-control form-control-sm" name="name" placeholder="Nume profil" required maxlength="80"
+               value="{% if detection and detection.platform %}{{ platforms[detection.platform].label }} – {{ competitor.display_name }}{% endif %}"></div>
+          <div class="col-md-6"><input type="text" class="form-control form-control-sm" name="notes" placeholder="Note (opțional)" maxlength="255"></div>
+          <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" id="s-over" name="overwrite" value="1">
+            <label class="form-check-label small" for="s-over">Suprascrie dacă există deja</label></div></div>
+          <div class="col-12"><button class="btn btn-soft btn-pill btn-sm" type="submit" {% if not ready %}disabled{% endif %}><i class="fas fa-save me-1"></i>Salvează în bibliotecă</button></div>
+        </form>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

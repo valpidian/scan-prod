@@ -33,8 +33,8 @@
         <strong>{{ unread_notifications }}</strong>
       </div>
       <div class="metric-tile metric-tile-accent">
-        <span>Flux AI</span>
-        <strong>Pregatit</strong>
+        <span>Produse externe fara asociere</span>
+        <strong>{% if guide and guide.facts.unassociated_external is not none %}{{ guide.facts.unassociated_external }}{% else %}&ndash;{% endif %}</strong>
       </div>
     </div>
   </div>
@@ -70,38 +70,27 @@
 
   <div class="col-lg-4">
     <div class="card h-100">
-      <div class="card-header">Flux de lucru</div>
+      <div class="card-header">Următorul pas</div>
       <div class="card-body">
-        <div class="workflow-list">
-          <div class="workflow-step">
-            <div class="workflow-index">1</div>
-            <div>
-              <strong>Import CSV</strong>
-              <div class="small text-muted">Incarca datele competitorilor in baza de date.</div>
-            </div>
-          </div>
-          <div class="workflow-step">
-            <div class="workflow-index">2</div>
-            <div>
-              <strong>Cautare complexa</strong>
-              <div class="small text-muted">Gaseste produse similare dupa titlu, brand si descriere.</div>
-            </div>
-          </div>
-          <div class="workflow-step">
-            <div class="workflow-index">3</div>
-            <div>
-              <strong>Asociere AI</strong>
-              <div class="small text-muted">Trimite candidatii catre model si scrie rezultatul in baza.</div>
-            </div>
-          </div>
-          <div class="workflow-step">
-            <div class="workflow-index">4</div>
-            <div>
-              <strong>Export CSV</strong>
-              <div class="small text-muted">Descarca datele filtrate pentru un competitor anume.</div>
-            </div>
-          </div>
-        </div>
+        {% if guide %}
+          <p class="small text-uppercase text-muted mb-1">Pasul {{ guide.next.step }} · {{ guide.next.title }}</p>
+          <p>{{ guide.next.message }}</p>
+          <a class="btn btn-primary btn-pill mb-4" href="{{ guide.next.url }}">{{ guide.next.label }}</a>
+          <div class="small text-uppercase text-muted mb-2">Starea fluxului</div>
+          <ul class="guide-card-steps">
+            {% for step in workflow_steps if step.url and guide.states.get(step.number) %}
+              {% set state = guide.states[step.number] %}
+              <li>
+                <span class="guide-dot is-{{ state.state }}" aria-hidden="true"></span>
+                <a href="{{ step.url }}">{{ step.number }} · {{ step.title }}</a>
+                {% if state.count %}<span class="badge bg-warning text-dark ms-auto">{{ state.count }}</span>
+                {% elif state.state == 'done' %}<span class="text-success ms-auto" title="La zi">&#10003;</span>{% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="mb-0 text-muted">Ghidul nu este disponibil acum. Meniul din stânga arată ordinea de lucru.</p>
+        {% endif %}
       </div>
     </div>
   </div>

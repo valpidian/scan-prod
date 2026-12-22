@@ -1,0 +1,68 @@
+{% extends "settings/_layout.html" %}
+{% block title %}Utilizatori | Setări | Scan Pret{% endblock %}
+
+{% block settings_content %}
+<section class="card mb-4">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span><i class="fas fa-users me-2"></i><strong>Utilizatori</strong></span>
+    <span class="small text-muted">admin = modifică tot · operator = lucrează, fără zonele rezervate</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table mb-0 align-middle">
+      <thead><tr><th>Utilizator</th><th>Rol</th><th>Stare</th><th>Creat</th><th style="min-width:330px;">Acțiuni</th></tr></thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td><strong>{{ u.username }}</strong>{% if u.id == current_user.id %} <span class="badge bg-light text-muted">tu</span>{% endif %}</td>
+          <td>
+            {% if u.id == current_user.id %}{{ u.role }}{% else %}
+            <form method="post" action="{{ url_for('settings.users_update', user_id=u.id) }}" class="d-flex gap-1">
+              {{ csrf() }}
+              <select name="role" class="form-select form-select-sm" style="max-width:130px;">
+                {% for r in roles %}<option value="{{ r }}" {% if r == u.role %}selected{% endif %}>{{ r }}</option>{% endfor %}
+              </select>
+              <button class="btn btn-soft btn-sm" type="submit">Salvează</button>
+            </form>
+            {% endif %}
+          </td>
+          <td>{% if u.is_active %}<span class="badge bg-success">activ</span>{% else %}<span class="badge bg-secondary">dezactivat</span>{% endif %}</td>
+          <td class="small">{{ u.created_at.strftime('%Y-%m-%d') }}</td>
+          <td>
+            <div class="d-flex flex-wrap gap-1">
+              {% if u.id != current_user.id %}
+              <form method="post" action="{{ url_for('settings.users_update', user_id=u.id) }}">
+                {{ csrf() }}<input type="hidden" name="active" value="{{ '0' if u.is_active else '1' }}">
+                <button class="btn btn-sm {{ 'btn-outline-danger' if u.is_active else 'btn-outline-success' }}" type="submit">{{ 'Dezactivează' if u.is_active else 'Activează' }}</button>
+              </form>
+              {% endif %}
+              <form method="post" action="{{ url_for('settings.users_password', user_id=u.id) }}" class="d-flex gap-1">
+                {{ csrf() }}
+                <input type="password" name="password" class="form-control form-control-sm" placeholder="Parolă nouă" minlength="{{ password_min }}" required autocomplete="new-password" style="max-width:150px;">
+                <button class="btn btn-soft btn-sm" type="submit">Setează</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-header"><i class="fas fa-user-plus me-2"></i><strong>Adaugă utilizator</strong></div>
+  <div class="card-body">
+    <form method="post" action="{{ url_for('settings.users_add') }}" class="row g-2 align-items-end" autocomplete="off">
+      {{ csrf() }}
+      <div class="col-md-4"><label class="edit-label" for="u-name">Utilizator</label>
+        <input type="text" class="form-control" id="u-name" name="username" required pattern="[A-Za-z0-9._\-]{3,80}"></div>
+      <div class="col-md-3"><label class="edit-label" for="u-role">Rol</label>
+        <select class="form-select" id="u-role" name="role">{% for r in roles %}<option value="{{ r }}" {% if r == 'operator' %}selected{% endif %}>{{ r }}</option>{% endfor %}</select></div>
+      <div class="col-md-3"><label class="edit-label" for="u-pass">Parolă</label>
+        <input type="password" class="form-control" id="u-pass" name="password" required minlength="{{ password_min }}" autocomplete="new-password"></div>
+      <div class="col-md-2"><button class="btn btn-primary btn-pill w-100" type="submit">Adaugă</button></div>
+    </form>
+    <div class="form-text mt-2">Agenții AI nu sunt utilizatori: se adaugă la <a href="{{ url_for('settings.agents') }}">Agenți AI (MCP)</a>.</div>
+  </div>
+</section>
+{% endblock %}

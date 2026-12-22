@@ -1,4 +1,5 @@
 import json
+import secrets
 import threading
 from datetime import datetime
 
@@ -11,6 +12,9 @@ from app.models.scraping_url import ScrapingUrl
 from app.models.scraping_log import ScrapingLog
 from app.models.scraping_job import ScrapingJob
 from app.services.notification_service import create_notification
+from app.services.scrape_health_service import source_health
+from app.services.scrape_store_service import store_scrape_result
+from app.utils.logging_helpers import get_named_logger
 
 bp = Blueprint("scraping", __name__)
 
@@ -18,6 +22,12 @@ bp = Blueprint("scraping", __name__)
 # Persista in ScrapingJob pentru supravietuire la restart
 _jobs = {}  # code -> {status, progress, stats, job_id, stop_requested}
 _category_crawl_progress = {}  # code -> progress info for category discovery
+_logger = get_named_logger("app")
+
+
+def _public_error(exc):
+    """Mesaj sigur pentru interfata: doar tipul erorii; textul exceptiei poate contine detalii interne."""
+    return f"Eroare interna ({type(exc).__name__})"
 
 
 # ── Index ──────────────────────────────────────────────────────────────────
@@ -29,7 +39,9 @@ def index():
     url_counts = {}
     for c in competitors:
         url_counts[c.internal_code] = ScrapingUrl.query.filter_by(competitor_code=c.internal_code).count()
-    return render_template("scraping/index.html", competitors=competitors, configs=configs, url_counts=url_counts)
+    health = source_health([c.internal_code for c in competitors])
+    return render_template("scraping/index.html", competitors=competitors, configs=configs, url_counts=url_counts,
+                           health=health)
 
 
 # ── Config page ────────────────────────────────────────────────────────────
@@ -126,7 +138,8 @@ def analyze_sitemap(code):
     try:
         urls = fetch_sitemap_urls(sitemap_url, url_filter)
     except Exception as exc:
-        return jsonify({"error": str(exc)}), 422
+        _logger.warning("Sitemap fetch failed. code=%s error=%s", code, type(exc).__name__)
+        return jsonify({"error": f"Nu s-a putut citi sitemap-ul ({type(exc).__name__})."}), 422
 
     if replace:
         ScrapingUrl.query.filter_by(competitor_code=code).delete()
@@ -501,6 +514,7 @@ def clean_media_urls(code):
 
 @bp.route("/<code>/test", methods=["POST"])
 def test_url(code):
+    from app.services.brand_catalog_service import brand_context_for
     from app.services.web_scraping_service import test_scrape_url, make_session
     config = ScrapingConfig.query.filter_by(competitor_code=code).first()
     data = request.get_json()
@@ -518,7 +532,9 @@ def test_url(code):
     user_agent = config.user_agent if config else None
     block_res = config.block_resources if config and config.block_resources is not None else True
     session = make_session(user_agent=user_agent, base_url=url, block_resources=block_res)
-    return jsonify(test_scrape_url(url, selectors, session=session, user_agent=user_agent))
+    brand_context = brand_context_for(code)
+    return jsonify(test_scrape_url(url, selectors, session=session, user_agent=user_agent,
+                                   brand_context=brand_context))
 
 
 # ── Auto-discover selectori ────────────────────────────────────────────────
@@ -538,7 +554,7 @@ def discover_selectors(code):
         return jsonify(auto_discover_selectors(url, user_agent=user_agent, session=session))
     except Exception as exc:
         current_app.logger.exception("discover_selectors failed")
-        return jsonify({"error": f"Auto-discover failed: {exc}"}), 500
+        return jsonify({"error": f"Auto-discover a esuat ({type(exc).__name__})."}), 500
 
 
 # ── Logs ───────────────────────────────────────────────────────────────────
@@ -634,7 +650,8 @@ def start_job(code):
         else:
             return jsonify({"error": "Job deja in executie (DB)."}), 409
 
-    job_id = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
+    # Sufix aleator: doua job-uri pornite in aceeasi secunda (aceeasi sursa sau surse diferite) nu se mai ciocnesc.
+    job_id = f"{datetime.utcnow():%Y%m%d_%H%M%S}_{secrets.token_hex(2)}"
 
     # Extrage valorile din config ca primitive INAINTE de a porni thread-ul.
     # Instanta ORM este legata de sesiunea cererii curente care se inchide
@@ -679,15 +696,16 @@ def start_job(code):
     def run():
         # Prinde erori de import inainte de app context — altfel thread-ul moare silentios
         try:
-            from app.services.web_scraping_service import scrape_product_page, _sleep_delay, make_session
-            from app.models.competitor_product import CompetitorProduct
-            from app.models.price_history import PriceHistory
+            from app.services.web_scraping_service import (
+                _brand_context, make_session, repair_job_brands, scrape_product_page,
+            )
         except Exception as _import_err:
+            _logger.error("Scraping job: import failed. code=%s error=%s", code, type(_import_err).__name__)
             _jobs[code]["status"] = "error"
-            _jobs[code]["error"] = str(_import_err)
+            _jobs[code]["error"] = _public_error(_import_err)
             _jobs[code]["progress"].append({
                 "status": "error",
-                "message": f"Eroare import servicii: {_import_err}",
+                "message": f"Eroare import servicii: {_public_error(_import_err)}",
                 "url": None, "duration_ms": None,
                 "ts": datetime.utcnow().strftime("%H:%M:%S"),
             })
@@ -775,6 +793,8 @@ def start_job(code):
                 total = len(pending_urls)
                 inserted = updated = errors = 0
                 import_ts = datetime.utcnow()
+                brand_context = _brand_context(code)
+                touched_ids = []
 
                 extras = []
                 if include_errors: extras.append("include_errors")
@@ -811,7 +831,7 @@ def start_job(code):
                         su.url, selectors,
                         timeout=timeout, max_retries=max_retries,
                         retry_delay=retry_delay, user_agent=user_agent,
-                        session=job_session,
+                        session=job_session, brand_context=brand_context,
                     )
                     dur = result.get("duration_ms")
 
@@ -826,48 +846,33 @@ def start_job(code):
                         _sleep_interruptible(delay, randomize)
                         continue
 
-                    sku = result["sku"] or f"sc-{code.lower()}-{su.id}"
-                    existing = CompetitorProduct.query.filter_by(cod_competitor=code, sku=sku).first()
-
-                    if existing:
-                        pret_val = result["pret"]
-                        if pret_val is not None and existing.pret != pret_val:
-                            db.session.add(PriceHistory(product_id=existing.id, pret=pret_val, sursa="scraping"))
-                        existing.title = result["title"]; existing.pret = result["pret"]
-                        existing.url = su.url
-                        if result["brand"]:     existing.brand = result["brand"]
-                        if result["descriere"]: existing.descriere = result["descriere"]
-                        if result["categorie"]: existing.categorie = result["categorie"]
-                        existing.imported_at = import_ts
-                        su.product_id = existing.id
-                        updated += 1
-                        action = "actualizat"
-                    else:
-                        prod = CompetitorProduct(
-                            cod_competitor=code, sku=sku,
-                            title=result["title"], pret=result["pret"],
-                            brand=result["brand"], descriere=result["descriere"],
-                            categorie=result["categorie"], url=su.url,
-                            imported_at=import_ts,
-                        )
-                        db.session.add(prod)
-                        db.session.flush()
-                        su.product_id = prod.id
+                    stored = store_scrape_result(code, su, result, import_ts)
+                    action = stored["action"]
+                    if stored["action"] == "inserat":
                         inserted += 1
-                        action = "inserat"
+                    else:
+                        updated += 1
+                    touched_ids.append(su.product_id)
 
-                    su.status = "scraped"
-                    su.scraped_at = datetime.utcnow()
-                    db.session.commit()
-
-                    pret_str = f" | {result['pret']:.2f} lei" if result.get("pret") else " | fara pret"
+                    if result.get("pret"):
+                        pret_str = f" | {result['pret']:.2f} lei"
+                    elif stored["kept_price"] is not None:
+                        pret_str = f" | fara pret (pastrat {stored['kept_price']:.2f} lei)"
+                    else:
+                        pret_str = " | fara pret"
+                    if stored["alerted"]:
+                        pret_str += " | ALERTA PRET"
                     sku_str  = f" | SKU:{result['sku']}" if result.get("sku") else ""
                     log("ok", f"[{idx}/{total}] {action} — {result['title'][:50]}{pret_str}{sku_str} | {url_path}",
                         url=su.url, duration_ms=dur, current=idx, total=total)
 
                     _sleep_interruptible(delay, randomize)
 
-                stats = {"total": total, "inserted": inserted, "updated": updated, "errors": errors}
+                brand_fixed = repair_job_brands(code, touched_ids)
+                if brand_fixed:
+                    log("ok", f"Brand corectat la {brand_fixed} produse (numele site-ului sau valoare fixă pe site).")
+                stats = {"total": total, "inserted": inserted, "updated": updated, "errors": errors,
+                         "brand_fixed": brand_fixed}
                 _jobs[code]["stats"] = stats
                 _jobs[code]["status"] = "done"
                 log("done", f"Finalizat: {inserted} inserate, {updated} actualizate, {errors} erori din {total}")
@@ -883,10 +888,12 @@ def start_job(code):
                     "success",
                 )
             except Exception as exc:
+                _logger.error("Scraping job crashed. code=%s error=%s", code, type(exc).__name__)
                 _jobs[code]["status"] = "error"
-                _jobs[code]["error"] = str(exc)
+                _jobs[code]["error"] = _public_error(exc)
                 try:
-                    log("error", f"Exceptie critica: {exc}")
+                    db.session.rollback()
+                    log("error", f"Exceptie critica: {_public_error(exc)}")
                     db_job = ScrapingJob.get_by_job_id(job_id)
                     if db_job:
                         db_job.status = "error"; db_job.finished_at = datetime.utcnow()
@@ -996,7 +1003,7 @@ def job_stream(code):
             pass
         except Exception as exc:
             try:
-                yield f"data: {json.dumps({'status': 'error', 'progress': [], 'error': str(exc), 'stats': {}})}\n\n"
+                yield f"data: {json.dumps({'status': 'error', 'progress': [], 'error': _public_error(exc), 'stats': {}})}\n\n"
             except Exception:
                 pass
 

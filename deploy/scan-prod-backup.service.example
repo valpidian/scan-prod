@@ -1,0 +1,14 @@
+[Unit]
+Description=Daily SCAN-PROD SQLite and environment backup
+After=local-fs.target
+
+[Service]
+Type=oneshot
+User=scanprod
+Group=scanprod
+ExecStart=/opt/scan-prod/.venv/bin/python /opt/scan-prod/deploy/backup_sqlite.py
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/scan-prod/backup

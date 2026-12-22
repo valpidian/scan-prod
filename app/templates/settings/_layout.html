@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/settings.css') }}">{% endblock %}
+
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+
+{% block content %}
+<div class="settings-shell">
+  <nav class="settings-nav" aria-label="Secțiunile setărilor">
+    <div class="settings-nav-title"><i class="fas fa-cog"></i> Setări</div>
+    <a href="{{ url_for('settings.index') }}" class="{% if section == 'index' %}is-active{% endif %}"><i class="fas fa-th-large"></i> Prezentare</a>
+    {% for s in sections %}
+      <a href="{{ url_for(s.endpoint) }}" class="{% if section == s.id %}is-active{% endif %}">
+        <i class="fas {{ s.icon }}"></i> {{ s.title }}
+        {% if s.admin %}<span class="badge bg-light text-muted settings-nav-badge">admin</span>{% endif %}
+      </a>
+    {% endfor %}
+  </nav>
+  <div class="settings-main">
+    {% block settings_content %}{% endblock %}
+  </div>
+</div>
+{% endblock %}

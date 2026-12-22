@@ -365,62 +365,28 @@ def ai_batch():
 
 @bp.route("/ai-batch/run", methods=["POST"])
 def ai_batch_run():
-    from app.models.ai_config import AIConfig, AISecretStorageError
-    from app.services.association_service import find_candidates
-    from app.services.ai_service import build_prompt, call_ai, parse_ai_response
+    from app.services.ai_association_service import AIAssociationError, run_matching
 
-    data = request.get_json()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        data = {}
     product_id = data.get("product_id")
-    custom_prompt = data.get("prompt")
-    target_competitors = data.get("target_competitors")
-    prompt_id = data.get("prompt_id")
 
-    product = CompetitorProduct.query.get(product_id)
+    product = CompetitorProduct.query.get(product_id) if str(product_id).isdigit() else None
     if not product:
         return jsonify({"error": "Produs negasit", "product_id": product_id}), 404
 
-    config = AIConfig.get_active()
-    if not config:
-        return jsonify({"error": "AI neconfigurat", "product_id": product_id}), 400
     try:
-        api_key = config.api_key
-    except AISecretStorageError:
-        current_app.logger.error("AI key storage is unavailable or the stored key cannot be decrypted.")
-        return jsonify({"error": "Cheia AI nu poate fi folosita; verifica FERNET_KEY si reintrodu cheia daca este necesar.", "product_id": product_id}), 503
-    if not api_key:
-        return jsonify({"error": "AI neconfigurat", "product_id": product_id}), 400
+        result = run_matching(
+            product,
+            target_competitors=data.get("target_competitors"),
+            custom_prompt=data.get("prompt"),
+            prompt_id=data.get("prompt_id"),
+        )
+    except AIAssociationError as exc:
+        return jsonify({**exc.as_payload(), "product_id": product_id}), exc.status
 
-    prompt_name = None
-    if prompt_id:
-        from app.models.prompt_template import PromptTemplate
-        tmpl = PromptTemplate.query.get(int(prompt_id))
-        if tmpl:
-            prompt_name = tmpl.name
-            custom_prompt = custom_prompt or tmpl.body
-
-    try:
-        candidates = find_candidates(product, target_competitors=target_competitors or None)
-        prompt = custom_prompt or build_prompt(product, candidates, config.prompt_template)
-        ai_raw = call_ai(prompt, config)
-        ai_result = parse_ai_response(ai_raw)
-    except Exception as e:
-        return jsonify({"error": str(e), "product_id": product_id}), 500
-
-    matched = ai_result.get("matched_ids") or (
-        [str(ai_result["matched_id"])] if ai_result.get("matched_id") else []
-    )
-
-    from app.models.ai_association_log import AIAssociationLog
-    db.session.add(AIAssociationLog(
-        product_id=product_id,
-        competitor_target=",".join(target_competitors) if target_competitors else None,
-        matched_product_id=int(matched[0]) if matched and str(matched[0]).isdigit() else None,
-        status="found" if matched else "no_match",
-        confidence=ai_result.get("confidence"),
-        reason=ai_result.get("reason"),
-        prompt_name=prompt_name,
-    ))
-    db.session.commit()
+    matched = result["matched_ids"]
 
     # Aduce detalii despre produsele gasite
     matched_details = []
@@ -444,9 +410,11 @@ def ai_batch_run():
         "title": product.title[:60],
         "matched_ids": matched,
         "matched_details": matched_details,
-        "confidence": ai_result.get("confidence", 0),
-        "reason": ai_result.get("reason", ""),
-        "raw": ai_result.get("raw", ""),
+        "confidence": result["confidence"],
+        "reason": result["reason"],
+        "raw": result["raw"],
+        "rejected_ids": result["rejected_ids"],
+        "below_threshold": result["below_threshold"],
     })
 
 
@@ -462,19 +430,9 @@ def _latest_ai_batch_log(product_id):
 
 
 def _invalid_ai_batch_matches(product, matched_ids, log):
-    from app.services.association_service import find_candidates
+    from app.services.ai_association_service import invalid_match_ids
 
-    target_competitors = None
-    if log and log.competitor_target:
-        target_competitors = [
-            code.strip()
-            for code in log.competitor_target.split(",")
-            if code.strip()
-        ]
-
-    candidates = find_candidates(product, target_competitors=target_competitors or None)
-    allowed_ids = {row["product"].id for row in candidates}
-    return [matched_id for matched_id in matched_ids if matched_id not in allowed_ids]
+    return invalid_match_ids(product, matched_ids, log)
 
 
 @bp.route("/ai-batch/confirm", methods=["POST"])
@@ -482,10 +440,14 @@ def ai_batch_confirm():
     """Salveaza asocierile confirmate din procesarea in masa."""
     from app.models.product_association import ProductAssociation
     from datetime import datetime
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     results = data.get("results", [])
+    if not isinstance(results, list):
+        return jsonify({"ok": False, "error": "results invalid"}), 400
     saved = 0
     for item in results:
+        if not isinstance(item, dict):
+            continue
         product_id = item.get("product_id")
         if not product_id:
             continue

@@ -1,0 +1,27 @@
+# /etc/systemd/system/scan-prod.service  (copiază, înlocuiește /opt/scan-prod și utilizatorul)
+#   sudo systemctl daemon-reload && sudo systemctl enable --now scan-prod
+#   sudo systemctl status scan-prod ; journalctl -u scan-prod -f
+[Unit]
+Description=SCAN-PROD (Flask, gunicorn)
+After=network.target
+
+[Service]
+Type=simple
+User=scanprod
+Group=scanprod
+WorkingDirectory=/opt/scan-prod
+EnvironmentFile=/opt/scan-prod/.env
+# UN SINGUR worker (joburile și starea lor sunt în memoria procesului); firele servesc cererile în paralel.
+# --timeout mare: descoperirea pe o categorie și evaluarea selectorilor rulează în cererea HTTP.
+ExecStart=/opt/scan-prod/.venv/bin/gunicorn --workers 1 --threads 16 --timeout 600 \
+    --bind 127.0.0.1:5055 --access-logfile - --error-logfile - wsgi:app
+Restart=on-failure
+RestartSec=5
+# Oprire curată: joburile întrerupte sunt marcate la pornirea următoare.
+KillSignal=SIGTERM
+TimeoutStopSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

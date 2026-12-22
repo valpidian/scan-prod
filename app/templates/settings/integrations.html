@@ -1,0 +1,19 @@
+{% extends "settings/_layout.html" %}
+{% block title %}AI și potrivire | Setări | Scan Pret{% endblock %}
+
+{% block settings_content %}
+<section class="card mb-4"><div class="card-body">
+  <h2 class="h5 mb-1">AI și potrivire</h2>
+  <p class="text-muted small mb-0">Configurările care existau deja în aplicație, adunate aici. Fiecare se deschide în pagina ei.</p>
+</div></section>
+<div class="row g-3">
+  {% for link in links %}
+  <div class="col-md-6">
+    <a class="settings-tile" href="{{ link.url }}">
+      <span class="settings-tile-icon"><i class="fas {{ link.icon }}"></i></span>
+      <span><strong>{{ link.title }}</strong><small>{{ link.text }}</small></span>
+    </a>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

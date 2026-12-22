@@ -15,8 +15,17 @@ ADMIN_PATH_PREFIXES = (
     "/match-scores/",
     "/competitors/",
     "/catalog/",
+    "/site-profiles/",
+    # Setări: contul propriu (/settings/cont) rămâne deschis oricărui utilizator autentificat.
+    "/settings/utilizatori",
+    "/settings/agenti",
+    "/settings/parametri",
+    "/settings/jurnal",
+    "/settings/web",
 )
-OPEN_PREFIXES = ("/auth/", "/static/", "/favicon.ico")
+# /mcp nu folosește sesiunea: are autentificare proprie (token Bearer), vezi app/routes/mcp.py.
+# /healthz: verificare de disponibilitate pentru monitorizare; nu expune date.
+OPEN_PREFIXES = ("/auth/", "/static/", "/favicon.ico", "/mcp", "/healthz")
 
 
 def current_user():

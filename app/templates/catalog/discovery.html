@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+
+{% block title %}Produse propuse | Scan Pret{% endblock %}
+
+{% block content %}
+<section class="card mb-4">
+  <div class="card-body">
+    <span class="eyebrow">3 · Descoperire produse noi · pasul 12</span>
+    <h2 class="h4 mb-2">Produse propuse</h2>
+    <p class="text-muted mb-0">
+      Descoperirea parcurge paginile-țintă ale site-urilor aprobate (pasul 11), citește doar produsele din
+      listare și păstrează aparițiile cu brand din dicționar și pereche activă în matrice (pasul 10).
+      Robots.txt, pauza și volumul maxim vin din auditul sursei. Gruparea aparițiilor în candidați
+      (același produs pe mai multe site-uri, uzanță ≥ 2) este etapa următoare, <strong>E4</strong>.
+    </p>
+  </div>
+</section>
+
+{% if schema_missing %}
+<div class="alert alert-warning">{{ migration_hint }}</div>
+{% else %}
+{% set d = data %}
+
+<section class="card mb-4" id="rulare">
+  <div class="card-header">Pornește descoperirea</div>
+  <div class="card-body">
+    {% if d.running %}
+      <div class="d-flex align-items-center gap-3 flex-wrap">
+        <span>Rulează <strong>#{{ d.running.id }}</strong>: {{ d.running.pages_done }} / {{ d.running.pages_total }} pagini-țintă,
+          {{ d.running.products_scraped }} produse citite, {{ d.running.sightings_kept }} apariții păstrate.</span>
+        <form method="post" action="{{ url_for('catalog.discovery_stop', run_id=d.running.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-soft btn-pill btn-sm" type="submit">Oprește</button>
+        </form>
+        <a class="small" href="{{ url_for('catalog.discovery') }}">reîmprospătează</a>
+      </div>
+    {% elif d.ready_categories %}
+      <form method="post" action="{{ url_for('catalog.discovery_start') }}" class="row g-2 align-items-end">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="col-md-6">
+          <label class="form-label small fw-bold">Categoria</label>
+          <select name="category_id" class="form-select form-select-sm">
+            <option value="">toate categoriile cu pagini-țintă aprobate</option>
+            {% for category in d.ready_categories %}<option value="{{ category.id }}">{{ category.path }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3"><button class="btn btn-primary btn-pill btn-sm" type="submit">Pornește descoperirea</button></div>
+        <div class="col-12 small text-muted">Cererile pleacă spre site-urile externe; durata depinde de pauza din audit.</div>
+      </form>
+    {% else %}
+      <span class="text-muted">Nicio categorie nu are pagini-țintă pe un site aprobat. Configurează-le la
+        <a href="{{ url_for('catalog.sources') }}">pasul 11</a>.</span>
+    {% endif %}
+  </div>
+</section>
+
+<section class="card mb-4" id="candidati">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span>Candidați (E4)</span>
+    <a class="small" href="{{ url_for('catalog.review') }}">revizuiește la pasul 13 →</a>
+  </div>
+  <div class="card-body d-flex flex-wrap gap-3 align-items-center">
+    {% for status in ['de revizuit', 'propus', 'posibil existent', 'sub prag', 'existent', 'conflict', 'aprobat', 'respins'] %}
+      <a class="badge bg-light text-dark text-decoration-none" href="{{ url_for('catalog.review', status=status) }}">{{ status }}: {{ d.candidate_counts.get(status, 0) }}</a>
+    {% endfor %}
+    <form method="post" action="{{ url_for('catalog.candidates_rebuild') }}" class="ms-auto">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-primary btn-pill btn-sm" type="submit" {% if d.running %}disabled{% endif %}>Grupează aparițiile în candidați</button>
+    </form>
+  </div>
+  <div class="card-body pt-0 small text-muted">
+    Aceeași cheie: GTIN, MPN sau cod de model cu titlu asemănător; două produse de pe același site nu se unesc.
+    Propus = pe cel puțin 2 site-uri aprobate și fără corespondent la noi. Gruparea nu face cereri spre site-uri.
+  </div>
+</section>
+
+<section class="card mb-4" id="aparitii">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span>Apariții pe categorie și brand</span>
+    <span class="small text-muted">{{ d.total_sightings }} apariții</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead><tr><th>Categorie proprie</th><th>Brand</th><th class="text-end">Apariții</th><th class="text-end">Site-uri</th><th class="text-end">Coduri de model</th><th>Ultima apariție</th></tr></thead>
+      <tbody>
+        {% for row in d.summary %}
+        <tr>
+          <td>{{ row.category.path if row.category else '—' }}</td>
+          <td><strong>{{ row.brand.name if row.brand else '—' }}</strong></td>
+          <td class="text-end">{{ row.sightings }}</td>
+          <td class="text-end">{{ row.sites }}</td>
+          <td class="text-end">{{ row.models }}</td>
+          <td class="small">{{ row.last_seen.strftime('%Y-%m-%d %H:%M') if row.last_seen else '—' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-muted">Nicio apariție încă.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card mb-4" id="rulari">
+  <div class="card-header">Rulări</div>
+  <div class="table-responsive">
+    <table class="table table-sm mb-0">
+      <thead><tr><th>#</th><th>Stare</th><th>Categorie</th><th>Pornită</th><th class="text-end">Pagini</th><th class="text-end">URL-uri</th><th class="text-end">Citite</th><th class="text-end">Păstrate</th><th class="text-end" title="brand necunoscut / pereche inactivă / robots.txt">Sărite</th><th class="text-end">Erori</th></tr></thead>
+      <tbody>
+        {% for run in d.runs %}
+        <tr>
+          <td>{{ run.id }}</td>
+          <td><span class="badge {% if run.status == 'done' %}bg-success{% elif run.status == 'running' %}bg-primary{% elif run.status == 'stopped' %}bg-secondary{% else %}bg-danger{% endif %}">{{ run.status }}</span></td>
+          <td class="small">{{ run.category.path if run.category else 'toate' }}</td>
+          <td class="small">{{ run.started_at.strftime('%Y-%m-%d %H:%M') }}{% if run.started_by %} · {{ run.started_by }}{% endif %}</td>
+          <td class="text-end">{{ run.pages_done }} / {{ run.pages_total }}</td>
+          <td class="text-end">{{ run.urls_found }}</td>
+          <td class="text-end">{{ run.products_scraped }}</td>
+          <td class="text-end">{{ run.sightings_kept }}</td>
+          <td class="text-end small">{{ run.skipped_brand }} / {{ run.skipped_matrix }} / {{ run.skipped_robots }}</td>
+          <td class="text-end">{% if run.errors %}<span title="{{ run.error_summary or '' }}">{{ run.errors }}</span>{% else %}0{% endif %}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="10" class="text-muted">Nicio rulare.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

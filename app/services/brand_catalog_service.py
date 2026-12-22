@@ -14,7 +14,6 @@ Specificația: docs/project/Specificatie_relatii_brand_categorie.md §2–§3.
 from __future__ import annotations
 
 import re
-import unicodedata
 from collections import Counter
 from dataclasses import asdict, dataclass
 from difflib import SequenceMatcher
@@ -39,33 +38,28 @@ from app.models.catalog import (
 )
 from app.models.competitor import Competitor
 from app.models.competitor_product import CompetitorProduct
+from app.services.brand_resolution_service import (
+    BrandContext,
+    TitleBrandLookup,
+    canonical_brand,
+    plan_brand_repair,
+    site_name_keys,
+    title_tokens,
+)
+from app.services import settings_service
 from app.services.category_path_service import CATEGORY_PATH_SEPARATOR
 
 
 MIN_OWN = 1  # produse proprii minime pentru o pereche auto în matrice
-ALIAS_PROPOSE_MIN = 0.92  # similaritate minimă pentru un alias propus
-CATALOG_TABLES = ("brands", "brand_aliases", "own_categories", "own_product_categories", "brand_categories")
+ALIAS_PROPOSE_MIN = 0.92  # implicit; în vigoare: setarea catalog.alias_propose_min
 
-_LEGAL_SUFFIX = re.compile(r"(?:\s+(?:SRL|SA|SPA|S P A|GMBH|A/S|A S|LTD|INC))+$")
-_NON_BRAND_CHARS = re.compile(r"[^A-Z0-9&+\-/ ]+")
-_SPACES = re.compile(r"\s+")
-_IGNORED_BRANDS = {"NA", "N/A", "NONE", "NULL", "FARA BRAND", "GENERIC", "NO NAME", "NONAME", "-"}
+
+def _alias_min() -> float:
+    return settings_service.get("catalog.alias_propose_min")
+CATALOG_TABLES = ("brands", "brand_aliases", "own_categories", "own_product_categories", "brand_categories")
 
 
 # ── Normalizare ───────────────────────────────────────────────────────────────
-
-def canonical_brand(text: str | None) -> str | None:
-    """Forma canonică: majuscule, fără diacritice, fără sufixe juridice, spații comprimate."""
-    if not text:
-        return None
-    norm = unicodedata.normalize("NFKD", str(text))
-    norm = "".join(ch for ch in norm if not unicodedata.combining(ch)).upper().replace(".", " ")
-    norm = _SPACES.sub(" ", _NON_BRAND_CHARS.sub(" ", norm)).strip(" -/")
-    norm = _LEGAL_SUFFIX.sub("", norm).strip(" -/")
-    if not norm or norm in _IGNORED_BRANDS:
-        return None
-    return norm[:120]
-
 
 def _compact(text: str) -> str:
     return re.sub(r"[\s\-/]+", "", text)
@@ -150,7 +144,7 @@ def _register_own_variant(variant: str, brands: dict, aliases: dict, stats: Rebu
         return
     if variant not in brands:
         name, score = best_brand_match(variant, brands)
-        if name and score >= ALIAS_PROPOSE_MIN:
+        if name and score >= _alias_min():
             _add_alias(variant, brands[name], ALIAS_PROPOSED, score, aliases)
             stats.aliases_proposed += 1
             return
@@ -183,7 +177,7 @@ def _sync_brands(own_codes: list[str], stats: RebuildStats) -> None:
     } - {None}
     for variant in sorted(external_variants - set(aliases)):
         name, score = best_brand_match(variant, brands)
-        if name and score >= ALIAS_PROPOSE_MIN:
+        if name and score >= _alias_min():
             _add_alias(variant, brands[name], ALIAS_PROPOSED, score, aliases)
             stats.aliases_proposed += 1
         else:
@@ -294,6 +288,99 @@ def rebuild_catalog(min_own: int = MIN_OWN) -> RebuildStats:
     return stats
 
 
+# ── Brandul pe surse (etapa B1) ───────────────────────────────────────────────
+
+TITLE_PROPOSAL_MIN = 3  # implicit; în vigoare: setarea catalog.title_proposal_min
+
+
+def title_lookup() -> TitleBrandLookup:
+    """Dicționarul pentru căutarea în titlu: alias confirmat → numele brandului."""
+    if not catalog_tables_ready():
+        return TitleBrandLookup()
+    rows = (
+        db.session.query(BrandAlias.alias, Brand.name)
+        .join(Brand, Brand.id == BrandAlias.brand_id)
+        .filter(BrandAlias.status == ALIAS_CONFIRMED)
+    )
+    return TitleBrandLookup(dict(rows))
+
+
+def brand_context_for(code: str, lookup: TitleBrandLookup | None = None) -> BrandContext:
+    competitor = Competitor.query.filter_by(internal_code=code).first()
+    keys = site_name_keys(competitor.source_host, competitor.display_name) if competitor else set()
+    return BrandContext(site_keys=keys, lookup=lookup if lookup is not None else title_lookup())
+
+
+def _source_rows(code: str):
+    return db.session.query(CompetitorProduct.id, CompetitorProduct.brand, CompetitorProduct.title).filter(
+        CompetitorProduct.cod_competitor == code).all()
+
+
+def plan_source_brands(code: str, lookup: TitleBrandLookup | None = None, product_ids=None):
+    """Corecția propusă pentru brandurile unei surse. Valoarea fixă se decide pe toată sursa."""
+    context = brand_context_for(code, lookup)
+    plan = plan_brand_repair(_source_rows(code), context)
+    if product_ids is not None:
+        wanted = set(product_ids)
+        plan.changes = [change for change in plan.changes if change[0] in wanted]
+    return plan
+
+
+def apply_source_brands(code: str, product_ids=None):
+    """Aplică corecția propusă. Întoarce planul aplicat."""
+    plan = plan_source_brands(code, product_ids=product_ids)
+    if plan.changes:
+        new_by_id = {pid: new for pid, _, new in plan.changes}
+        for product in CompetitorProduct.query.filter(CompetitorProduct.id.in_(list(new_by_id))):
+            product.brand = new_by_id[product.id]
+        db.session.commit()
+    return plan
+
+
+def add_brand(name: str) -> Brand:
+    """Brand adăugat manual în dicționar (de exemplu, unul găsit în titlurile proprii)."""
+    canon = canonical_brand(name)
+    if not canon:
+        raise CatalogError("Numele brandului e gol sau nevalid.")
+    alias = BrandAlias.query.filter_by(alias=canon).first()
+    if alias is not None and alias.status == ALIAS_CONFIRMED:
+        raise CatalogError(f"{canon} există deja în dicționar, la brandul {alias.brand.name}.")
+    brand = Brand.query.filter_by(name=canon).first() or Brand(name=canon)
+    db.session.add(brand)
+    if alias is None:
+        alias = BrandAlias(alias=canon)
+        db.session.add(alias)
+    alias.brand, alias.status, alias.origin, alias.score = brand, ALIAS_CONFIRMED, ORIGIN_MANUAL, 1.0
+    db.session.commit()
+    return brand
+
+
+def _own_title_tokens(own_codes: list[str]) -> list[list[str]]:
+    rows = db.session.query(CompetitorProduct.title).filter(CompetitorProduct.cod_competitor.in_(own_codes))
+    return [title_tokens(title) for (title,) in rows]
+
+
+def _count_in_titles(variants, titles: list[list[str]]) -> int:
+    """Câte titluri conțin cel puțin una dintre variante (ca succesiune de cuvinte întregi)."""
+    needles = [needle for needle in (title_tokens(v) for v in ([variants] if isinstance(variants, str) else variants))
+               if needle]
+
+    def has(tokens):
+        return any(tokens[i:i + len(needle)] == needle
+                   for needle in needles for i in range(len(tokens) - len(needle) + 1))
+
+    return sum(1 for tokens in titles if has(tokens)) if needles else 0
+
+
+def _source_checks(lookup: TitleBrandLookup) -> list[dict]:
+    checks = []
+    for competitor in Competitor.query.order_by(Competitor.internal_code).all():
+        plan = plan_source_brands(competitor.internal_code, lookup=lookup)
+        if plan.total:
+            checks.append({"competitor": competitor, "plan": plan, "examples": plan.changes[:5]})
+    return checks
+
+
 # ── Prezentare ────────────────────────────────────────────────────────────────
 
 def _variant_counts(codes: list[str], own: bool) -> Counter:
@@ -315,6 +402,7 @@ def catalog_overview() -> dict:
     external_counts = _variant_counts(own_codes, own=False)
     aliases = BrandAlias.query.all()
     known = {alias.alias for alias in aliases}
+    own_titles = _own_title_tokens(own_codes)
 
     brand_rows = []
     for brand in Brand.query.order_by(Brand.name).all():
@@ -323,6 +411,7 @@ def catalog_overview() -> dict:
             "brand": brand,
             "aliases": sorted(a.alias for a in confirmed if a.alias != brand.name),
             "own_products": sum(own_counts.get(a.alias, 0) for a in confirmed),
+            "own_in_titles": _count_in_titles([a.alias for a in confirmed], own_titles),
             "external_products": sum(external_counts.get(a.alias, 0) for a in confirmed),
             "pairs": BrandCategory.query.filter_by(brand_id=brand.id, status=PAIR_ACTIVE).count(),
         })
@@ -335,6 +424,16 @@ def catalog_overview() -> dict:
         {"variant": variant, "count": count}
         for variant, count in external_counts.most_common() if variant not in known
     ]
+    title_min = settings_service.get("catalog.title_proposal_min")
+    title_proposals = sorted(
+        (
+            {"variant": row["variant"], "external": row["count"], "own_titles": hits}
+            for row in unresolved
+            if len(row["variant"].replace(" ", "")) >= 3
+            and (hits := _count_in_titles(row["variant"], own_titles)) >= title_min
+        ),
+        key=lambda row: (-row["own_titles"], row["variant"]),
+    )
     pairs = (
         BrandCategory.query.join(Brand, Brand.id == BrandCategory.brand_id)
         .join(OwnCategory, OwnCategory.id == BrandCategory.category_id)
@@ -353,6 +452,8 @@ def catalog_overview() -> dict:
         "unresolved_total": len(unresolved),
         "pairs": pairs,
         "categories": OwnCategory.query.order_by(OwnCategory.path).all(),
+        "title_proposals": title_proposals[:30],
+        "source_checks": _source_checks(title_lookup()),
     }
 
 
@@ -391,15 +492,26 @@ def link_alias(variant_text: str, brand_id: int) -> BrandAlias:
     return alias
 
 
+def _repoint_sightings(source_id: int, target_id: int) -> None:
+    """Aparițiile descoperite (E3) trec la brandul țintă, ca să nu fie șterse în cascadă."""
+    from app.models.discovery import DiscoverySighting
+
+    DiscoverySighting.query.filter_by(brand_id=source_id).update({"brand_id": target_id})
+
+
 def merge_brands(source_id: int, target_id: int) -> Brand:
     """Unește brandul ``source`` în ``target``: alias-urile și perechile trec la ``target``."""
     if source_id == target_id:
         raise CatalogError("Alege două branduri diferite.")
+    # Verificarea schemei înaintea oricărei modificări: inspecția nu are voie să atingă tranzacția.
+    has_sightings = db.inspect(db.engine).has_table("discovery_sightings")
     source, target = db.session.get(Brand, source_id), db.session.get(Brand, target_id)
     if source is None or target is None:
         raise CatalogError("Brand inexistent.")
     for alias in list(source.aliases):
         alias.brand, alias.status = target, ALIAS_CONFIRMED
+    if has_sightings:
+        _repoint_sightings(source.id, target.id)
     target_pairs = {pair.category_id: pair for pair in BrandCategory.query.filter_by(brand_id=target.id)}
     for pair in BrandCategory.query.filter_by(brand_id=source.id).all():
         existing = target_pairs.get(pair.category_id)

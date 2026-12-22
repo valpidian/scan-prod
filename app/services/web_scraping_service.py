@@ -7,6 +7,7 @@ from bs4 import BeautifulSoup
 from datetime import datetime
 
 from app.utils.normalizers import normalize_price
+from app.services.brand_resolution_service import resolve_brand
 from app.services.category_path_service import breadcrumb_from_items, resolve_category
 from app.utils.helpers import normalize_text
 
@@ -652,42 +653,66 @@ def _resolve_page_category(soup, selectors, structured, title):
     return resolve_category(structured=structured, soup=soup, product_title=title)
 
 
-def scrape_product_page(url, selectors, timeout=15, max_retries=2, retry_delay=5.0, user_agent=None, session=None):
+def _resolve_page_brand(soup, selectors, structured, title, brand_context):
+    """Brandul produsului: date structurate → dicționar în titlu → selector (vezi brand_resolution_service)."""
+    selector = selectors.get("brand")
+    selector_brand = None
+    if selector and not str(selector).startswith("jsonld:"):
+        selector_brand = _extract(soup, selector, structured=structured)
+    return resolve_brand(structured.get("brand"), selector_brand, title, brand_context)
+
+
+def scrape_product_page(url, selectors, timeout=15, max_retries=2, retry_delay=5.0, user_agent=None, session=None,
+                        brand_context=None):
     resp, duration_ms, error = _get_with_retry(url, timeout=timeout, max_retries=max_retries,
                                                retry_delay=retry_delay, user_agent=user_agent, session=session)
     if error or resp is None:
         return {"url": url, "error": error or "No response", "duration_ms": duration_ms}
     try:
-        soup = BeautifulSoup(resp.text, "html.parser")
-        structured = _extract_structured(resp.text, url)
-        raw_pret = _extract(soup, selectors.get("pret"), structured=structured)
-        pret_val = normalize_price(raw_pret) if raw_pret else None
-        sku   = _extract(soup, selectors.get("sku"), structured=structured) or ""
-        title = _extract(soup, selectors.get("title"), structured=structured) or ""
-        categorie, categorie_sursa = _resolve_page_category(soup, selectors, structured, title)
-        return {
-            "url": url,
-            "sku":       normalize_text(sku) if sku else None,
-            "title":     normalize_text(title) if title else None,
-            "pret":      pret_val,
-            "brand":     normalize_text(_extract(soup, selectors.get("brand"), structured=structured) or "") or None,
-            "descriere": normalize_text(_extract(soup, selectors.get("descriere"), structured=structured) or "") or None,
-            "categorie": categorie,
-            "categorie_sursa": categorie_sursa,
-            "error":     None,
-            "duration_ms": duration_ms,
-        }
+        result = parse_product_html(resp.text, url, selectors, brand_context=brand_context)
     except Exception as exc:
         return {"url": url, "error": str(exc), "duration_ms": duration_ms}
+    result.update(url=url, error=None, duration_ms=duration_ms)
+    return result
 
 
-def test_scrape_url(url, selectors, timeout=15, user_agent=None, session=None):
+def parse_product_html(html, url, selectors, brand_context=None, soup=None, structured=None):
+    """Câmpurile produsului dintr-o pagină deja descărcată (fără rețea).
+
+    `soup` și `structured` se pot transmite gata calculate, ca aceeași pagină să fie evaluată
+    cu mai multe seturi de selectori (vezi site_profile_service).
+    """
+    soup = soup if soup is not None else BeautifulSoup(html, "html.parser")
+    structured = structured if structured is not None else _extract_structured(html, url)
+    raw_pret = _extract(soup, selectors.get("pret"), structured=structured)
+    pret_val = normalize_price(raw_pret) if raw_pret else None
+    sku   = _extract(soup, selectors.get("sku"), structured=structured) or ""
+    title = _extract(soup, selectors.get("title"), structured=structured) or ""
+    categorie, categorie_sursa = _resolve_page_category(soup, selectors, structured, title)
+    brand, brand_sursa = _resolve_page_brand(soup, selectors, structured, title, brand_context)
+    return {
+        "sku":       normalize_text(sku) if sku else None,
+        "title":     normalize_text(title) if title else None,
+        "pret":      pret_val,
+        "brand":     brand,
+        "brand_sursa": brand_sursa,
+        "descriere": normalize_text(_extract(soup, selectors.get("descriere"), structured=structured) or "") or None,
+        "categorie": categorie,
+        "categorie_sursa": categorie_sursa,
+        "mpn":       structured.get("mpn"),
+        "gtin":      structured.get("gtin"),
+        "is_product": bool(structured.get("is_product")),
+    }
+
+
+def test_scrape_url(url, selectors, timeout=15, user_agent=None, session=None, brand_context=None):
     result = scrape_product_page(
         url,
         selectors,
         timeout=timeout,
         user_agent=user_agent,
         session=session,
+        brand_context=brand_context,
     )
     if session and "error" not in result:
         try:
@@ -788,6 +813,20 @@ def _css_selector_for(el):
     return tag
 
 
+def _structured_brand_text(value):
+    """`brand` din JSON-LD: text, obiect {name}, listă; un URL sau un @id fără nume nu e brand."""
+    if isinstance(value, list):
+        value = next((v for v in value if v), None)
+    if isinstance(value, dict):
+        value = value.get("name")
+        if isinstance(value, list):
+            value = next((v for v in value if v), None)
+    text = str(value or "").strip()
+    if not text or text.lower().startswith(("http://", "https://", "#")):
+        return None
+    return text[:120]
+
+
 def _extract_structured(html, base_url):
     """
     Extrage campuri produs din JSON-LD / microdata / OpenGraph cu extruct.
@@ -813,13 +852,20 @@ def _extract_structured(html, base_url):
                 typ = " ".join(typ)
             if "product" not in typ.lower():
                 continue
+            found["is_product"] = True
+            if item.get("mpn") and "mpn" not in found:
+                found["mpn"] = str(item["mpn"])[:80]
+            for gtin_key in ("gtin13", "gtin", "gtin14", "gtin12", "gtin8"):
+                if item.get(gtin_key) and "gtin" not in found:
+                    found["gtin"] = str(item[gtin_key])[:32]
             if "name" in item and "title" not in found:
                 found["title"] = str(item["name"])[:200]
             if "sku" in item and "sku" not in found:
                 found["sku"] = str(item["sku"])
             if "brand" in item and "brand" not in found:
-                b = item["brand"]
-                found["brand"] = str(b.get("name", b) if isinstance(b, dict) else b)
+                brand_text = _structured_brand_text(item["brand"])
+                if brand_text:
+                    found["brand"] = brand_text
             if "description" in item and "descriere" not in found:
                 found["descriere"] = str(item["description"])[:300]
             if "category" in item and "categorie" not in found:
@@ -1024,75 +1070,17 @@ def auto_discover_selectors(url, timeout=15, user_agent=None, session=None):
     return results
 
 
-def run_scraping_job(competitor_code, config, progress_callback=None):
-    from app.extensions import db
-    from app.models.competitor_product import CompetitorProduct
-    from app.models.price_history import PriceHistory
-    from app.services.notification_service import create_notification
+def _brand_context(competitor_code):
+    """Contextul de brand pentru scanare; fără tabelele catalogului, doar numele site-ului."""
+    from app.services.brand_catalog_service import brand_context_for
 
-    sources = json.loads(config.sources or "[]")
-    selectors = config.selectors()
-    urls = collect_urls(sources, config.url_filter)
+    return brand_context_for(competitor_code)
 
-    total = len(urls)
-    inserted = updated = errors = 0
-    import_timestamp = datetime.utcnow()
 
-    for idx, url in enumerate(urls, 1):
-        result = scrape_product_page(url, selectors, timeout=15)
+def repair_job_brands(competitor_code, product_ids):
+    """După o scanare: corectează valorile fixe pe site și numele site-ului. Întoarce câte s-au schimbat."""
+    from app.services.brand_catalog_service import apply_source_brands
 
-        if result.get("error") or not result.get("title"):
-            errors += 1
-            if progress_callback:
-                progress_callback(idx, total, result)
-            if config.delay > 0:
-                time.sleep(config.delay)
-            continue
-
-        sku = result["sku"] or f"scraped-{idx}"
-        title = result["title"]
-        pret_val = result["pret"]
-
-        existing = CompetitorProduct.query.filter_by(
-            cod_competitor=competitor_code, sku=sku
-        ).first()
-
-        if existing:
-            if pret_val is not None and existing.pret != pret_val:
-                db.session.add(PriceHistory(product_id=existing.id, pret=pret_val, sursa="scraping"))
-                if existing.pret_alerta and pret_val <= existing.pret_alerta:
-                    create_notification(
-                        "Alerta pret",
-                        f"#{existing.id} {existing.title[:50]} → {pret_val:.2f} lei",
-                        "warning",
-                    )
-            existing.title = title
-            existing.pret = pret_val
-            existing.url = url
-            if result["brand"]:     existing.brand = result["brand"]
-            if result["descriere"]: existing.descriere = result["descriere"]
-            if result["categorie"]: existing.categorie = result["categorie"]
-            existing.imported_at = import_timestamp
-            updated += 1
-        else:
-            db.session.add(CompetitorProduct(
-                cod_competitor=competitor_code,
-                sku=sku,
-                title=title,
-                pret=pret_val,
-                brand=result["brand"],
-                descriere=result["descriere"],
-                categorie=result["categorie"],
-                url=url,
-                imported_at=import_timestamp,
-            ))
-            inserted += 1
-
-        db.session.commit()
-
-        if progress_callback:
-            progress_callback(idx, total, result)
-        if config.delay > 0:
-            time.sleep(config.delay)
-
-    return {"total": total, "inserted": inserted, "updated": updated, "errors": errors}
+    if not product_ids:
+        return 0
+    return len(apply_source_brands(competitor_code, product_ids=product_ids).changes)

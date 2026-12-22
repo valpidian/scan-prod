@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/sidebar.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/tables.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/guide.css') }}">
   {% block extra_head %}{% endblock %}
 </head>
 <body class="app-body">
@@ -25,6 +26,7 @@
         {% include "layout/topbar.html" %}
         <section class="workspace container-fluid py-4">
           {% include "partials/flash_messages.html" %}
+          {% include "partials/guide_bar.html" %}
           {% block content %}{% endblock %}
         </section>
       </div>

@@ -31,6 +31,8 @@
             <th>Competitor</th>
             <th>Surse configurate</th>
             <th>Selectori</th>
+            <th>Produse</th>
+            <th>Stare scanare</th>
             <th></th>
           </tr>
         </thead>
@@ -53,6 +55,22 @@
                   <span class="badge bg-info text-dark">Selectori setati</span>
                 {% else %}
                   <span class="text-muted small">—</span>
+                {% endif %}
+              </td>
+              {% set h = health.get(c.internal_code) if health else None %}
+              <td>{% if h and h.products %}<strong>{{ h.products }}</strong>{% else %}<span class="text-muted">0</span>{% endif %}</td>
+              <td class="small">
+                {% if h and (h.products or h.urls) %}
+                  {% for warning in h.warnings %}<span class="badge bg-warning text-dark me-1">&#9888; {{ warning }}</span>{% endfor %}
+                  <div class="text-muted">
+                    fara pret {{ h.no_price }} &middot; URL-uri cu eroare {{ h.url_errors }}/{{ h.urls }}
+                    &middot; invechite {{ h.stale }}{% if h.url_pending %} &middot; in asteptare {{ h.url_pending }}{% endif %}
+                  </div>
+                  {% if h.last_job_status %}
+                    <div class="text-muted">ultima rulare: {{ h.last_job_status }}{% if h.last_job_at %}, {{ h.last_job_at.strftime('%d.%m.%Y %H:%M') }}{% endif %}</div>
+                  {% endif %}
+                {% else %}
+                  <span class="text-muted">&mdash;</span>
                 {% endif %}
               </td>
               <td class="text-end">

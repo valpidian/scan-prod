@@ -1,0 +1,37 @@
+{% extends "settings/_layout.html" %}
+{% block title %}Parametri | Setări | Scan Pret{% endblock %}
+
+{% block settings_content %}
+{% if schema_missing %}<div class="alert alert-warning">{{ migration_hint }}</div>{% endif %}
+<section class="card mb-4"><div class="card-body">
+  <h2 class="h5 mb-1">Parametri aplicație</h2>
+  <p class="text-muted small mb-0">Pragurile folosite la descoperirea produselor noi, la dicționarul de branduri și la candidați.
+  {% if not is_admin %}Doar un administrator le poate modifica.{% endif %}</p>
+</div></section>
+<div class="row g-4">
+  {% for key, title in groups.items() %}
+  <div class="col-lg-4">
+    <section class="card h-100" id="grup-{{ key }}">
+      <div class="card-header"><strong>{{ title }}</strong></div>
+      <div class="card-body">
+        <form method="post" action="{{ url_for('settings.parameters_save') }}">
+          {{ csrf() }}<input type="hidden" name="group" value="{{ key }}">
+          <fieldset {% if not is_admin %}disabled{% endif %}>
+          {% for row in by_group.get(key, []) %}
+          <div class="mb-3">
+            <label class="edit-label" for="f-{{ row.key }}">{{ row.label }}</label>
+            <input type="number" class="form-control" id="f-{{ row.key }}" name="{{ row.key }}" value="{{ row.value }}"
+                   step="{% if row.kind == 'float' %}0.01{% else %}1{% endif %}" style="max-width:180px;">
+            {% if row.help %}<div class="form-text">{{ row.help }}</div>{% endif %}
+            {% if row.value != row.default %}<div class="form-text">Implicit: {{ row.default }}</div>{% endif %}
+          </div>
+          {% endfor %}
+          {% if is_admin %}<button class="btn btn-primary btn-pill btn-sm" type="submit">Salvează</button>{% endif %}
+          </fieldset>
+        </form>
+      </div>
+    </section>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

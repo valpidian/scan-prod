@@ -1,0 +1,39 @@
+{# Bara „Urmează”: următorul pas din flux, calculat din baza de date (app/services/guide_service.py). #}
+{% if guide %}
+{% set nxt = guide.next %}
+<aside class="guide-bar guide-level-{{ nxt.level }}" id="guide-bar" data-guide-key="{{ nxt.step }}:{{ nxt.endpoint }}:{{ nxt.message }}" role="complementary" aria-label="Ghid de lucru">
+  <div class="guide-bar-row">
+    <div class="guide-bar-copy">
+      <div class="guide-bar-kicker">Urmează · pasul {{ nxt.step }} · {{ nxt.title }}</div>
+      <p class="guide-bar-message">{{ nxt.message }}</p>
+    </div>
+    <div class="guide-bar-actions">
+      <a class="btn btn-primary btn-pill btn-sm" href="{{ nxt.url }}">{{ nxt.label }}</a>
+      <button type="button" class="guide-bar-close" id="guide-bar-close" aria-label="Ascunde ghidul pentru acest pas" title="Ascunde până se schimbă pasul">&times;</button>
+    </div>
+  </div>
+  {% if guide.help %}
+  <details class="guide-help">
+    <summary>Ce fac la pasul {{ guide.help.step }} · {{ guide.help.title }}?</summary>
+    <dl>
+      <dt>Ce face</dt><dd>{{ guide.help.what }}</dd>
+      <dt>De ce</dt><dd>{{ guide.help.why }}</dd>
+      <dt>Apoi</dt><dd>{{ guide.help.then }}</dd>
+    </dl>
+  </details>
+  {% endif %}
+</aside>
+<script>
+(function () {
+  var bar = document.getElementById('guide-bar');
+  var close = document.getElementById('guide-bar-close');
+  if (!bar || !close) return;
+  var key = 'guide_hidden';
+  try { if (sessionStorage.getItem(key) === bar.dataset.guideKey) bar.hidden = true; } catch (e) {}
+  close.addEventListener('click', function () {
+    bar.hidden = true;
+    try { sessionStorage.setItem(key, bar.dataset.guideKey); } catch (e) {}
+  });
+})();
+</script>
+{% endif %}

@@ -1,4 +1,5 @@
-﻿from collections import OrderedDict
+﻿import logging
+from collections import OrderedDict
 from time import time
 
 from sqlalchemy import or_
@@ -8,9 +9,25 @@ from app.models.competitor_product import CompetitorProduct
 from app.services.matching_service import rank_candidates
 
 
+logger = logging.getLogger(__name__)
+_FTS_WARNED = False
+
 _CANDIDATE_CACHE = OrderedDict()
 _CANDIDATE_CACHE_TTL_SECONDS = 90
 _CANDIDATE_CACHE_MAX_ITEMS = 512
+
+
+def _escape_like(term):
+    """Escapeaza %, _ si \\ ca termenul sa fie cautat literal in ILIKE."""
+    return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _warn_fts_once(exc):
+    """Cautarea FTS cade pe ILIKE; spune asta o singura data, fara textul interogarii."""
+    global _FTS_WARNED
+    if not _FTS_WARNED:
+        _FTS_WARNED = True
+        logger.warning("FTS candidate search failed; using ILIKE fallback. error=%s", type(exc).__name__)
 
 
 def sync_pret_preluat(product):
@@ -52,7 +69,12 @@ def _fts_candidates(source_product, fetch_limit, target_competitors):
     if not terms:
         return None
 
-    fts_query = " OR ".join(f'"{t}"*' for t in terms)
+    # In FTS5 ghilimelele delimiteaza fraza: un ghilimel din titlu strica interogarea.
+    safe_terms = [t.replace('"', " ").strip() for t in terms]
+    safe_terms = [t for t in safe_terms if t]
+    if not safe_terms:
+        return None
+    fts_query = " OR ".join(f'"{t}"*' for t in safe_terms)
 
     competitor_filter = ""
     params = {"fts_q": fts_query, "src_code": source_product.cod_competitor, "lim": fetch_limit}
@@ -81,7 +103,8 @@ def _fts_candidates(source_product, fetch_limit, target_competitors):
         if not ids:
             return []
         return CompetitorProduct.query.filter(CompetitorProduct.id.in_(ids)).all()
-    except Exception:
+    except Exception as exc:
+        _warn_fts_once(exc)
         return None
 
 
@@ -142,6 +165,7 @@ def _restore_cached_rows(cached_rows, actual_limit):
                 "product": product,
                 "competitor": competitors_map.get(product.cod_competitor),
                 "match_score": item.get("match_score", 0),
+                "match_reasons": item.get("match_reasons", []),
             }
         )
     return restored
@@ -198,10 +222,10 @@ def find_candidates(source_product, limit=None, target_competitors=None):
         db_candidates = (
             query.filter(
                 or_(
-                    *[CompetitorProduct.title.ilike(f"%{t}%") for t in terms],
-                    *[CompetitorProduct.sku.ilike(f"%{t}%") for t in terms],
+                    *[CompetitorProduct.title.ilike(f"%{_escape_like(t)}%", escape="\\") for t in terms],
+                    *[CompetitorProduct.sku.ilike(f"%{_escape_like(t)}%", escape="\\") for t in terms],
                     *(
-                        [CompetitorProduct.brand.ilike(f"%{source_product.brand}%")]
+                        [CompetitorProduct.brand.ilike(f"%{_escape_like(source_product.brand)}%", escape="\\")]
                         if source_product.brand
                         else []
                     ),
@@ -225,13 +249,24 @@ def find_candidates(source_product, limit=None, target_competitors=None):
 
     rows = [{"product": c, "competitor": comp_map.get(c.cod_competitor)} for c in db_candidates]
     scored = rank_candidates(source_product, rows, min_score=cfg.min_score_filter)
-    scored_ids = {ms.product_id: ms.score for ms in scored}
-    rows_sorted = sorted(rows, key=lambda r: scored_ids.get(r["product"].id, 0), reverse=True)
+    scored_by_id = {ms.product_id: ms for ms in scored}
+    # Pragul min_score_filter elimina candidatii sub prag (inainte ramaneau in lista, cu scor 0).
+    rows_sorted = sorted(
+        (r for r in rows if r["product"].id in scored_by_id),
+        key=lambda r: scored_by_id[r["product"].id].score,
+        reverse=True,
+    )
     for row in rows_sorted:
-        row["match_score"] = scored_ids.get(row["product"].id, 0)
+        match = scored_by_id[row["product"].id]
+        row["match_score"] = match.score
+        row["match_reasons"] = list(match.reasons)
 
     cache_payload = [
-        {"product_id": row["product"].id, "match_score": row.get("match_score", 0)}
+        {
+            "product_id": row["product"].id,
+            "match_score": row["match_score"],
+            "match_reasons": row["match_reasons"],
+        }
         for row in rows_sorted
     ]
     _cached_candidates_set(cache_key, cache_payload)

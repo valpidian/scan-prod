@@ -5,3 +5,36 @@
 .sidebar-nav a:hover {
   transform: translateX(2px);
 }
+
+/* Meniul „Ordinea de lucru” compact: fiecare pas pe un singur rând; descrierea apare la trecerea cu mouse-ul. */
+.app-sidebar .sidebar-panel { gap: 12px; }
+.app-sidebar .sidebar-card,
+.app-sidebar .sidebar-footer-card { padding: 12px; border-radius: 16px; }
+.app-sidebar .workflow-sidebar { gap: 3px; }
+.app-sidebar .workflow-phase-label { margin: 8px 0 2px 4px; font-size: 0.66rem; }
+.app-sidebar .workflow-phase-label:first-child { margin-top: 0; }
+.app-sidebar .workflow-step-card {
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  min-height: 32px;
+}
+.app-sidebar .workflow-step-number {
+  width: 22px;
+  height: 22px;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.app-sidebar .workflow-step-body { flex: 1 1 auto; min-width: 0; gap: 0; }
+.app-sidebar .workflow-step-body strong {
+  font-size: 0.83rem;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.app-sidebar .workflow-step-planned-badge { margin: 0; padding: 0 6px; font-size: 0.62rem; flex: 0 0 auto; }
+.app-sidebar .workflow-next-tag { margin: 0; font-size: 0.8rem; color: #93c5fd; flex: 0 0 auto; }
+.app-sidebar .workflow-step-state { min-width: 1.25rem; height: 1.25rem; font-size: 0.65rem; margin-left: 0; }

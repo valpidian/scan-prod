@@ -6,7 +6,8 @@ from app.models.ai_config import AIConfig, AISecretStorageError
 from app.models.competitor import Competitor
 from app.models.competitor_product import CompetitorProduct
 from app.services.association_service import find_candidates
-from app.services.ai_service import build_prompt, call_ai, parse_ai_response
+from app.services.ai_association_service import AIAssociationError, confirm_matches, run_matching
+from app.services.ai_service import build_prompt
 from app.services.notification_service import create_notification
 from app.utils.logging_helpers import audit
 
@@ -60,6 +61,7 @@ def associate_candidates(product_id):
             "pret": row["product"].pret,
             "competitor_name": row["competitor"].display_name if row["competitor"] else "",
             "match_score": row.get("match_score", 0) or 0,
+            "match_reasons": row.get("match_reasons", []),
         } for row in candidates],
     })
 
@@ -68,89 +70,39 @@ def associate_candidates(product_id):
 @limiter.limit("20 per minute")
 def associate_run(product_id):
     source = CompetitorProduct.query.get_or_404(product_id)
-    config = AIConfig.get_active()
-
-    if not config:
-        return jsonify({"error": "AI neconfigurat — adauga API key in Configurare AI"}), 400
+    data_json = request.get_json(silent=True)
+    if not isinstance(data_json, dict):
+        data_json = {}
     try:
-        api_key = config.api_key
-    except AISecretStorageError:
-        current_app.logger.error("AI key storage is unavailable or the stored key cannot be decrypted.")
-        return jsonify({"error": "Cheia AI nu poate fi folosita; verifica FERNET_KEY si reintrodu cheia daca este necesar."}), 503
-    if not api_key:
-        return jsonify({"error": "AI neconfigurat — adauga API key in Configurare AI"}), 400
-
-    data_json = request.get_json(silent=True) or {}
-    target_competitors = data_json.get("target_competitors") or None
-    candidates = find_candidates(source, target_competitors=target_competitors)
-    custom_prompt = data_json.get("prompt")
-    prompt_id = data_json.get("prompt_id")
-    prompt_name = None
-    if prompt_id:
-        from app.models.prompt_template import PromptTemplate
-        tmpl = PromptTemplate.query.get(int(prompt_id))
-        if tmpl:
-            prompt_name = tmpl.name
-            custom_prompt = custom_prompt or tmpl.body
-    prompt = custom_prompt or build_prompt(source, candidates, config.prompt_template)
-
-    try:
-        ai_raw = call_ai(prompt, config)
-        ai_result = parse_ai_response(ai_raw)
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
-
-    matched = ai_result.get("matched_ids") or (
-        [str(ai_result["matched_id"])] if ai_result.get("matched_id") else []
-    )
-
-    from app.models.ai_association_log import AIAssociationLog
-    db.session.add(AIAssociationLog(
-        product_id=source.id,
-        competitor_target=",".join(target_competitors) if target_competitors else None,
-        matched_product_id=int(matched[0]) if matched and str(matched[0]).isdigit() else None,
-        status="found" if matched else "no_match",
-        confidence=ai_result.get("confidence"),
-        reason=ai_result.get("reason"),
-        prompt_name=prompt_name,
-    ))
-    db.session.commit()
-
+        result = run_matching(
+            source,
+            target_competitors=data_json.get("target_competitors"),
+            custom_prompt=data_json.get("prompt"),
+            prompt_id=data_json.get("prompt_id"),
+        )
+    except AIAssociationError as exc:
+        return jsonify(exc.as_payload()), exc.status
     return jsonify({
-        "raw": ai_result.get("raw", ""),
-        "matched_ids": matched,
-        "confidence": ai_result.get("confidence", 0),
-        "reason": ai_result.get("reason", ""),
+        "raw": result["raw"],
+        "matched_ids": result["matched_ids"],
+        "confidence": result["confidence"],
+        "reason": result["reason"],
+        "rejected_ids": result["rejected_ids"],
+        "below_threshold": result["below_threshold"],
+        "threshold": result["threshold"],
     })
 
 
 @bp.route("/associate/<int:product_id>/confirm", methods=["POST"])
 @limiter.limit("30 per minute")
 def associate_confirm(product_id):
-    from app.models.product_association import ProductAssociation
     source = CompetitorProduct.query.get_or_404(product_id)
-    data = request.get_json()
-    ids_to_save = [int(x) for x in (data.get("matched_ids") or []) if str(x).isdigit()]
-
-    if not ids_to_save:
-        return jsonify({"error": "Niciun ID de salvat"}), 400
-
-    for mid in ids_to_save:
-        ProductAssociation.add(source.id, mid)
-
-    from app.models.ai_association_log import AIAssociationLog
-    from datetime import datetime
-    log = (
-        AIAssociationLog.query
-        .filter_by(product_id=source.id, status="found")
-        .order_by(AIAssociationLog.processed_at.desc())
-        .first()
-    )
-    if log:
-        log.status = "confirmed"
-        log.confirmed_at = datetime.utcnow()
-
-    db.session.commit()
+    data = request.get_json(silent=True)
+    matched_ids = data.get("matched_ids") if isinstance(data, dict) else None
+    try:
+        ids_to_save = confirm_matches(source, matched_ids)
+    except AIAssociationError as exc:
+        return jsonify(exc.as_payload()), exc.status
 
     create_notification(
         "Asociere confirmata",

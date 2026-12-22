@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Biblioteca de profiluri | Scan Pret{% endblock %}
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+
+{% block content %}
+<section class="card mb-4"><div class="card-body">
+  <span class="eyebrow">1 · Obținerea produselor · pasul 2</span>
+  <h2 class="h4 mb-2">Biblioteca de profiluri de site</h2>
+  <p class="text-muted mb-0">Platformele pe care aplicația le recunoaște, cu selectorii lor tipici, și profilurile salvate de pe
+    surse care merg bine. Un profil se aplică pe o sursă nouă cu aceeași platformă, apoi se verifică prin evaluare pe paginile ei.</p>
+</div></section>
+{% if not data.ready %}<div class="alert alert-warning">{{ migration_hint }}</div>{% endif %}
+
+<section class="card mb-4">
+  <div class="card-header"><strong>Sursele și platforma lor</strong></div>
+  <div class="table-responsive"><table class="table mb-0 align-middle">
+    <thead><tr><th>Sursă</th><th>Platformă</th><th>Date structurate</th><th>Sitemap-uri</th><th></th></tr></thead>
+    <tbody>
+      {% for row in data.sources %}{% set c = row.competitor %}{% set d = row.detection %}
+      <tr>
+        <td><strong>{{ c.internal_code }}</strong> <span class="text-muted small">{{ c.display_name }}</span></td>
+        <td>{% if d and d.platform %}{{ data.platforms|selectattr('key', 'equalto', d.platform)|map(attribute='label')|first }} <span class="small text-muted">{{ (d.confidence * 100)|round|int }}%</span>{% elif d %}<span class="text-muted">necunoscută</span>{% else %}<span class="text-muted">nerecunoscută încă</span>{% endif %}</td>
+        <td class="small">{% if d %}{{ 'JSON-LD' if d.structured_flags.get('jsonld_product') else '—' }}{% endif %}</td>
+        <td class="small">{% if d %}{{ d.sitemap_list|length }}{% endif %}</td>
+        <td class="text-end"><a class="btn btn-soft btn-sm btn-pill" href="{{ url_for('site_profiles.source', code=c.internal_code) }}">Profil și optimizare</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+
+<section class="card mb-4">
+  <div class="card-header"><strong>Profiluri salvate</strong> <span class="small text-muted">({{ data.saved|length }})</span></div>
+  {% if data.saved %}
+  <div class="table-responsive"><table class="table table-sm mb-0 align-top">
+    <thead><tr><th>Nume</th><th>Platformă</th><th>Selectori</th><th>Calitate la salvare</th><th>Din sursa</th><th></th></tr></thead>
+    <tbody>
+      {% for p in data.saved %}
+      <tr>
+        <td><strong>{{ p.name }}</strong>{% if p.notes %}<div class="small text-muted">{{ p.notes }}</div>{% endif %}</td>
+        <td class="small">{{ p.platform or '—' }}</td>
+        <td class="small">{% for f in fields %}<div><span class="text-muted">{{ labels[f] }}:</span> <code>{{ p.selector_map.get(f) or '(automat)' }}</code></div>{% endfor %}</td>
+        <td class="small">{% for f, v in p.quality_map.items() %}<div>{{ labels.get(f, f) }}: {{ (v * 100)|round|int }}%</div>{% else %}—{% endfor %}</td>
+        <td class="small">{{ p.source_code or '' }}<div class="text-muted">{{ p.updated_at.strftime('%Y-%m-%d') }}</div></td>
+        <td><form method="post" action="{{ url_for('site_profiles.delete_profile', profile_id=p.id) }}" onsubmit="return confirm('Ștergi profilul?');">{{ csrf() }}<button class="btn btn-outline-danger btn-sm" type="submit">Șterge</button></form></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<div class="card-body small text-muted">Niciun profil salvat. Pe o sursă care scanează bine: Profil și optimizare → Salvează configurarea ca profil.</div>{% endif %}
+</section>
+
+<section class="card">
+  <div class="card-header"><strong>Platformele recunoscute</strong> <span class="small text-muted">({{ data.platforms|length }})</span></div>
+  <div class="card-body"><div class="row g-3">
+    {% for p in data.platforms %}
+    <div class="col-md-6 col-xl-4"><div class="border rounded-3 p-3 h-100 small">
+      <strong>{{ p.label }}</strong> <span class="text-muted">· {{ p.signals }} indicii</span>
+      {% if p.url_filter %}<div class="mt-1"><span class="text-muted">Filtru URL:</span> <code>{{ p.url_filter }}</code></div>{% endif %}
+      <div class="mt-1"><span class="text-muted">Sitemap-uri tipice:</span> {% for s in p.sitemaps %}<code>{{ s }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</div>
+      <details class="mt-1"><summary>Selectori</summary>{% for f in fields %}<div><span class="text-muted">{{ labels[f] }}:</span> <code>{{ p.selectors.get(f) or '(automat)' }}</code></div>{% endfor %}</details>
+    </div></div>
+    {% endfor %}
+  </div></div>
+</section>
+{% endblock %}

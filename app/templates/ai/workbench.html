@@ -440,7 +440,7 @@ function showResult(data) {
   if (data.error) {
     body.innerHTML = `
       <div class="alert alert-danger mb-0">
-        <i class="fas fa-exclamation-circle"></i> ${data.error}
+        <i class="fas fa-exclamation-circle"></i> ${escapeHtml(String(data.error))}
         ${data.error.includes('neconfigurat') ? '<a href="/ai/config" class="btn btn-sm btn-primary ms-3">Configureaza AI</a>' : ''}
       </div>`;
     return;
@@ -467,7 +467,7 @@ function showResult(data) {
         </div>
         <span class="badge bg-${confidenceColor}">${confidence}% confidence</span>
       </div>
-      ${data.reason ? `<div class="mt-1 small">${data.reason}</div>` : ''}
+      ${data.reason ? `<div class="mt-1 small">${escapeHtml(String(data.reason))}</div>` : ''}
     </div>`;
 
     // Checkbox-uri pentru fiecare potrivire sugerata
@@ -498,7 +498,9 @@ function showResult(data) {
     html += `<div class="alert alert-warning mb-0">
       <i class="fas fa-exclamation-triangle me-1"></i>
       <strong>Nicio potrivire gasita.</strong>
-      ${data.reason ? `<div class="mt-1 small">${data.reason}</div>` : ''}
+      ${data.reason ? `<div class="mt-1 small">${escapeHtml(String(data.reason))}</div>` : ''}
+      ${data.below_threshold ? `<div class="mt-1 small">Increderea AI (${confidence}%) este sub pragul configurat (${Math.round((data.threshold || 0) * 100)}%), deci propunerea a fost ignorata.</div>` : ''}
+      ${(data.rejected_ids || []).length ? `<div class="mt-1 small">AI a propus ID-uri care nu sunt candidati si au fost ignorate: ${escapeHtml((data.rejected_ids || []).join(', '))}.</div>` : ''}
     </div>`;
   }
 
@@ -528,6 +530,9 @@ function showResult(data) {
           body: JSON.stringify({ matched_ids: checked }),
         });
         const result = await resp.json();
+        if (!resp.ok || !result.saved) {
+          throw new Error(result.error || 'Salvarea a esuat.');
+        }
         if (result.saved) {
           // Marcheaza randurile confirmate cu verde
           checked.forEach(id => {

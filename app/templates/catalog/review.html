@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+
+{% block title %}Revizuire și aprobare | Scan Pret{% endblock %}
+
+{% block content %}
+<section class="card mb-4">
+  <div class="card-body">
+    <span class="eyebrow">3 · Descoperire produse noi · pasul 13</span>
+    <h2 class="h4 mb-2">Revizuire și aprobare</h2>
+    <p class="text-muted mb-0">
+      Candidații <strong>propuși</strong> apar pe cel puțin 2 site-uri aprobate și nu sunt la noi.
+      Cei <strong>posibil existenți</strong> seamănă cu un produs propriu: verifică-i lângă el.
+      Respinși nu mai reapar; amânații revin la următoarea grupare. Doar aprobații ajung la export (pasul 15).
+    </p>
+  </div>
+</section>
+
+{% if schema_missing %}
+<div class="alert alert-warning">{{ migration_hint }}</div>
+{% else %}
+<form method="get" class="card mb-3">
+  <div class="card-body row g-2 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label small fw-bold">Stare</label>
+      <select name="status" class="form-select form-select-sm">
+        {% for status in filters.statuses %}<option value="{{ status }}" {% if status == selected.status %}selected{% endif %}>{{ status }}{% if counts.get(status) %} ({{ counts[status] }}){% endif %}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-4">
+      <label class="form-label small fw-bold">Categorie</label>
+      <select name="category_id" class="form-select form-select-sm">
+        <option value="">toate</option>
+        {% for category in filters.categories %}<option value="{{ category.id }}" {% if category.id == selected.category_id %}selected{% endif %}>{{ category.path }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-bold">Brand</label>
+      <select name="brand_id" class="form-select form-select-sm">
+        <option value="">toate</option>
+        {% for brand in filters.brands %}<option value="{{ brand.id }}" {% if brand.id == selected.brand_id %}selected{% endif %}>{{ brand.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2"><button class="btn btn-soft btn-pill btn-sm w-100" type="submit">Filtrează</button></div>
+  </div>
+</form>
+
+<form method="post" action="{{ url_for('catalog.review_decide') }}" class="card mb-4" id="candidati">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="back" value="{{ request.full_path }}">
+  <div class="card-header d-flex flex-wrap gap-2 align-items-center justify-content-between">
+    <span>{{ candidates|length }} candidați</span>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      <input type="text" name="note" class="form-control form-control-sm" style="width:220px;" placeholder="Observație (opțional)">
+      <button class="btn btn-primary btn-pill btn-sm" type="submit" name="decision" value="aprobat">Aprobă bifații</button>
+      <button class="btn btn-soft btn-pill btn-sm" type="submit" name="decision" value="amanat">Amână</button>
+      <button class="btn btn-soft btn-pill btn-sm" type="submit" name="decision" value="respins">Respinge</button>
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0 align-top">
+      <thead><tr>
+        <th style="width:32px;"><input type="checkbox" onclick="document.querySelectorAll('.candidate-check').forEach(c => c.checked = this.checked)"></th>
+        <th>Produs</th><th>Brand · categorie</th><th class="text-end">Site-uri</th><th class="text-end">Preț min / median / max</th><th>Stare</th><th>Apariții</th>
+      </tr></thead>
+      <tbody>
+        {% for c in candidates %}
+        <tr>
+          <td><input type="checkbox" class="candidate-check" name="candidate_ids" value="{{ c.id }}"></td>
+          <td>
+            <strong>{{ c.title }}</strong><br>
+            <span class="small text-muted">{{ c.key_type }}: {{ c.key_value }}{% if c.gtin and c.key_type != 'gtin' %} · GTIN {{ c.gtin }}{% endif %}</span>
+            {% if c.own_product %}
+              <div class="small mt-1">La noi: <a href="{{ url_for('products.detail', product_id=c.own_product.id) }}">{{ c.own_product.title }}</a>
+                {% if c.own_match_score %}<span class="text-muted">({{ '%.2f'|format(c.own_match_score) }}{% if c.own_match_reason %}, {{ c.own_match_reason }}{% endif %})</span>{% endif %}</div>
+            {% elif c.own_match_reason %}<div class="small text-muted mt-1">{{ c.own_match_reason }}</div>{% endif %}
+          </td>
+          <td class="small"><strong>{{ c.brand.name }}</strong><br>{{ c.category.path }}</td>
+          <td class="text-end">{{ c.usage }}{% if c.sites_in_category %} / {{ c.sites_in_category }}{% endif %}</td>
+          <td class="text-end small">
+            {% if c.price_median %}{{ '%.2f'|format(c.price_min) }} / <strong>{{ '%.2f'|format(c.price_median) }}</strong> / {{ '%.2f'|format(c.price_max) }}{% else %}—{% endif %}
+          </td>
+          <td class="small">
+            <span class="badge {% if c.status == 'aprobat' %}bg-success{% elif c.status == 'propus' %}bg-primary{% elif c.status in ('respins', 'existent') %}bg-secondary{% else %}bg-warning text-dark{% endif %}">{{ c.status }}</span>
+            {% if c.decision %}<div class="text-muted">{{ c.decided_by or '' }} {{ c.decided_at.strftime('%Y-%m-%d') if c.decided_at else '' }}</div>
+              {% if c.decision_note %}<div class="text-muted">{{ c.decision_note }}</div>{% endif %}
+              {% if c.decision != 'exportat' %}
+              <button class="btn btn-link btn-sm p-0" type="submit" formaction="{{ url_for('catalog.review_reopen', candidate_id=c.id) }}">anulează decizia</button>
+              {% endif %}
+            {% endif %}
+          </td>
+          <td class="small">
+            {% for s in sightings.get(c.id, []) %}
+              <div><span class="badge bg-light text-dark">{{ s.competitor.internal_code }}</span>
+                {% if s.product.url %}<a href="{{ s.product.url }}" target="_blank" rel="noopener noreferrer">{{ '%.2f'|format(s.product.pret) if s.product.pret else 'fără preț' }}</a>{% endif %}</div>
+            {% endfor %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-muted">Niciun candidat pentru filtrul ales. Grupează aparițiile la <a href="{{ url_for('catalog.discovery') }}">pasul 12</a>.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</form>
+{% endif %}
+{% endblock %}

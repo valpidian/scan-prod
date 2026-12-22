@@ -1,0 +1,3 @@
+# Dependenta serverului MCP local (nu face parte din requirements.txt al aplicatiei).
+# Instalare:  .venv/bin/python -m pip install -r tools/mcp_server/requirements.txt
+mcp>=2.4,<3

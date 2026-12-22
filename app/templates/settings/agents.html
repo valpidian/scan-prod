@@ -1,0 +1,174 @@
+{% extends "settings/_layout.html" %}
+{% block title %}Agenți AI (MCP) | Setări | Scan Pret{% endblock %}
+
+{% block settings_content %}
+{% if schema_missing %}<div class="alert alert-warning">{{ migration_hint }}</div>{% endif %}
+
+{% if new_token %}
+<div class="alert alert-success" id="token-nou">
+  <strong>Token pentru „{{ new_token_agent.name }}” ({{ new_token_agent.scope }}).</strong>
+  Copiază-l acum: nu se mai afișează. {% if new_token_agent.created_at != new_token_agent.token_created_at %}Tokenul vechi nu mai funcționează.{% endif %}
+  <div class="input-group mt-2">
+    <input type="text" class="form-control settings-token" id="mcp-token" value="{{ new_token }}" readonly>
+    <button class="btn btn-outline-secondary" type="button" onclick="navigator.clipboard.writeText(document.getElementById('mcp-token').value)">Copiază</button>
+  </div>
+  <div class="small mt-2">Comanda pentru Claude Code:</div>
+  <pre class="small bg-light p-2 mb-0" style="white-space:pre-wrap;">claude mcp add --transport http scan-prod {{ mcp_url }} --header "Authorization: Bearer {{ new_token }}"</pre>
+  {% if not mcp.enabled %}<div class="small mt-2 text-danger">Serverul MCP e oprit: activează-l mai jos, altfel agentul nu se poate conecta.</div>{% endif %}
+</div>
+{% endif %}
+
+<div class="row g-4">
+  <!-- Serverul -->
+  <div class="col-lg-5">
+    <section class="card h-100">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="fas fa-server me-2"></i><strong>Serverul MCP</strong></span>
+        {% if mcp.enabled %}<span class="badge bg-success">activ</span>{% else %}<span class="badge bg-secondary">oprit</span>{% endif %}
+      </div>
+      <div class="card-body">
+        <form method="post" action="{{ url_for('settings.agents_server') }}">
+          {{ csrf() }}
+          {% for row in server_rows %}
+          <div class="mb-3">
+            {% if row.kind == 'bool' %}
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" role="switch" id="f-{{ row.key }}" name="{{ row.key }}" value="1" {% if row.value %}checked{% endif %}>
+                <label class="form-check-label fw-semibold" for="f-{{ row.key }}">{{ row.label }}</label>
+              </div>
+            {% else %}
+              <label class="edit-label" for="f-{{ row.key }}">{{ row.label }}</label>
+              <input type="text" class="form-control" id="f-{{ row.key }}" name="{{ row.key }}" value="{{ row.value }}">
+            {% endif %}
+            {% if row.help %}<div class="form-text">{{ row.help }}</div>{% endif %}
+          </div>
+          {% endfor %}
+          <button class="btn btn-primary btn-pill btn-sm" type="submit">Salvează</button>
+        </form>
+        <hr>
+        <div class="small">
+          <div class="mb-1">Adresa serverului (Streamable HTTP, doar POST):</div>
+          <code>{{ mcp_url }}</code>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Agent nou -->
+  <div class="col-lg-7">
+    <section class="card h-100">
+      <div class="card-header"><i class="fas fa-plus me-2"></i><strong>Adaugă un agent AI</strong></div>
+      <div class="card-body">
+        <form method="post" action="{{ url_for('settings.agents_add') }}" class="row g-2">
+          {{ csrf() }}
+          <div class="col-md-6"><label class="edit-label" for="a-name">Nume</label>
+            <input type="text" class="form-control" id="a-name" name="name" required maxlength="80" placeholder="ex. Claude Code – laptop"></div>
+          <div class="col-md-6"><label class="edit-label" for="a-scope">Drepturi</label>
+            <select class="form-select" id="a-scope" name="scope">
+              <option value="citire">citire: doar interogări</option>
+              <option value="operare">operare: și modificări, scanări, decizii</option>
+              <option value="complet" selected>complet: tot, inclusiv ștergeri și orice rută</option>
+            </select></div>
+          <div class="col-12"><label class="edit-label" for="a-desc">Descriere (opțional)</label>
+            <input type="text" class="form-control" id="a-desc" name="description" maxlength="255" placeholder="Pentru ce folosești agentul"></div>
+          <div class="col-12"><button class="btn btn-primary btn-pill btn-sm" type="submit">Creează agentul și tokenul</button></div>
+        </form>
+        <div class="form-text mt-2">
+          Fiecare agent are tokenul lui. Poți opri sau șterge un agent fără să-i afectezi pe ceilalți.
+          Acțiunile lui apar în aplicație ca „mcp:&lt;nume&gt;”.
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Lista agenților -->
+  <div class="col-12">
+    <section class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="fas fa-robot me-2"></i><strong>Agenții conectați</strong></span>
+        <a class="small" href="{{ url_for('settings.mcp_log') }}">Jurnalul apelurilor →</a>
+      </div>
+      {% if agents %}
+      <div class="table-responsive">
+        <table class="table mb-0 align-middle">
+          <thead><tr><th>Agent</th><th>Drepturi</th><th>Token</th><th>Ultima folosire</th><th>Stare</th><th style="min-width:280px;">Acțiuni</th></tr></thead>
+          <tbody>
+            {% for a in agents %}
+            <tr>
+              <td><strong>{{ a.name }}</strong>{% if a.description %}<div class="small text-muted">{{ a.description }}</div>{% endif %}
+                <div class="small text-muted">creat {{ a.created_at.strftime('%Y-%m-%d') }}{% if a.created_by %} de {{ a.created_by }}{% endif %}</div></td>
+              <td>
+                <form method="post" action="{{ url_for('settings.agents_update', agent_id=a.id) }}" class="d-flex gap-1">
+                  {{ csrf() }}
+                  <select name="scope" class="form-select form-select-sm" style="max-width:120px;">
+                    {% for s in scopes %}<option value="{{ s }}" {% if s == a.scope %}selected{% endif %}>{{ s }}</option>{% endfor %}
+                  </select>
+                  <button class="btn btn-soft btn-sm" type="submit">Salvează</button>
+                </form>
+              </td>
+              <td class="small"><code>{{ a.token_hint }}</code><div class="text-muted">{{ a.token_created_at.strftime('%Y-%m-%d %H:%M') }} UTC</div></td>
+              <td class="small">{% if a.last_used_at %}{{ a.last_used_at.strftime('%Y-%m-%d %H:%M') }} UTC<div class="text-muted">{{ a.last_ip or '' }}</div>{% else %}<span class="text-muted">niciodată</span>{% endif %}</td>
+              <td>{% if a.is_active %}<span class="badge bg-success">activ</span>{% else %}<span class="badge bg-secondary">oprit</span>{% endif %}</td>
+              <td>
+                <div class="d-flex flex-wrap gap-1">
+                  <form method="post" action="{{ url_for('settings.agents_update', agent_id=a.id) }}">
+                    {{ csrf() }}<input type="hidden" name="active" value="{{ '0' if a.is_active else '1' }}">
+                    <button class="btn btn-sm {{ 'btn-outline-secondary' if a.is_active else 'btn-outline-success' }}" type="submit">{{ 'Oprește' if a.is_active else 'Pornește' }}</button>
+                  </form>
+                  <form method="post" action="{{ url_for('settings.agents_token', agent_id=a.id) }}" onsubmit="return confirm('Tokenul actual al agentului nu va mai funcționa. Continui?');">
+                    {{ csrf() }}<button class="btn btn-soft btn-sm" type="submit">Token nou</button>
+                  </form>
+                  <form method="post" action="{{ url_for('settings.agents_delete', agent_id=a.id) }}" onsubmit="return confirm('Ștergi agentul {{ a.name }}?');">
+                    {{ csrf() }}<button class="btn btn-outline-danger btn-sm" type="submit">Șterge</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="card-body text-muted small">Niciun agent încă. Adaugă unul mai sus: primești tokenul pe care îl pui în clientul MCP.</div>
+      {% endif %}
+    </section>
+  </div>
+
+  <!-- Conectare -->
+  <div class="col-lg-6">
+    <section class="card h-100">
+      <div class="card-header"><i class="fas fa-terminal me-2"></i><strong>Cum conectezi un agent</strong></div>
+      <div class="card-body small">
+        <ol class="ps-3 mb-3">
+          <li>Activează serverul MCP (stânga sus) și, opțional, restrânge IP-urile.</li>
+          <li>Adaugă un agent și copiază tokenul afișat.</li>
+          <li>Pune adresa și tokenul în clientul MCP.</li>
+        </ol>
+        <p class="mb-1">Claude Code:</p>
+        <pre class="bg-light p-2" style="white-space:pre-wrap;">claude mcp add --transport http scan-prod {{ mcp_url }} --header "Authorization: Bearer &lt;token&gt;"</pre>
+        <p class="mb-1">Claude Desktop sau alt client (JSON):</p>
+        <pre class="bg-light p-2 mb-2" style="white-space:pre-wrap;">{"mcpServers": {"scan-prod": {"type": "http", "url": "{{ mcp_url }}",
+  "headers": {"Authorization": "Bearer &lt;token&gt;"}}}}</pre>
+        <p class="mb-0 text-muted">Agentul începe cu unealta <code>app_overview</code>. Setările MCP, agenții și utilizatorii nu se pot schimba prin MCP.</p>
+      </div>
+    </section>
+  </div>
+
+  <!-- Unelte -->
+  <div class="col-lg-6">
+    <section class="card h-100">
+      <div class="card-header"><i class="fas fa-toolbox me-2"></i><strong>Uneltele disponibile</strong> <span class="small text-muted">({{ tool_groups.values()|map('length')|sum }})</span></div>
+      <div class="card-body">
+        {% for scope in scopes %}
+        <details class="mb-2" {% if loop.first %}open{% endif %}>
+          <summary class="fw-semibold">{{ scope }} <span class="text-muted small">· {{ tool_groups[scope]|length }}{% if not loop.first %} în plus{% endif %}</span></summary>
+          <ul class="small mb-0 ps-3 mt-1">
+            {% for tool in tool_groups[scope] %}<li title="{{ tool.description }}"><code>{{ tool.name }}</code>{% if tool.open_world %} <span class="text-muted">· web</span>{% endif %}{% if tool.destructive %} <span class="text-danger">· șterge</span>{% endif %}</li>{% endfor %}
+          </ul>
+        </details>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

@@ -202,7 +202,8 @@ class WorkflowSidebarTests(unittest.TestCase):
     def test_every_workflow_step_page_opens(self):
         client = self._client()
         for path in ("/competitors/", "/scraping/", "/io/import", "/cleanup/", "/products/", "/search/",
-                     "/match-scores/review", "/match-scores/scenario-lab", "/catalog/brands", "/io/export"):
+                     "/match-scores/review", "/match-scores/scenario-lab", "/catalog/brands", "/catalog/sources", "/catalog/discovery", "/catalog/review",
+                     "/io/export"):
             with self.subTest(path=path):
                 self.assertEqual(client.get(path).status_code, 200)
 
@@ -213,9 +214,11 @@ class WorkflowSidebarTests(unittest.TestCase):
 
     def test_planned_steps_are_marked_without_link(self):
         html = self._client().get("/").get_data(as_text=True)
-        self.assertEqual(html.count("workflow-step-planned-badge"), 5)
-        for stage in ("E2", "E3–E4", "E5", "E6", "E7"):
-            self.assertIn(f"în lucru · {stage}", html)
+        self.assertEqual(html.count("workflow-step-planned-badge"), 2)
+        for stage in ("E6", "E7"):
+            # Meniul e compact: etapa apare ca etichetă, iar „în lucru” în descrierea la trecerea cu mouse-ul.
+            self.assertIn(f"în lucru, etapa {stage}", html)
+            self.assertIn(f'<span class="workflow-step-planned-badge">{stage}</span>', html)
 
     def test_active_step_is_marked(self):
         html = self._client().get("/scraping/").get_data(as_text=True)

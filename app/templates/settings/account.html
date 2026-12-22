@@ -1,0 +1,37 @@
+{% extends "settings/_layout.html" %}
+{% block title %}Contul meu | Setări | Scan Pret{% endblock %}
+
+{% block settings_content %}
+<div class="row g-4">
+  <div class="col-lg-5">
+    <section class="card h-100">
+      <div class="card-header"><i class="fas fa-user me-2"></i><strong>Contul meu</strong></div>
+      <div class="card-body">
+        <dl class="settings-kv">
+          <dt>Utilizator</dt><dd>{{ current_user.username }}</dd>
+          <dt>Rol</dt><dd>{{ current_user.role }}{% if current_user.role == 'admin' %} · poate modifica tot{% else %} · poate lucra, dar nu modifică zonele rezervate adminului{% endif %}</dd>
+          <dt>Creat la</dt><dd>{{ current_user.created_at.strftime('%Y-%m-%d') }}</dd>
+        </dl>
+      </div>
+    </section>
+  </div>
+  <div class="col-lg-7">
+    <section class="card h-100">
+      <div class="card-header"><i class="fas fa-key me-2"></i><strong>Schimbă parola</strong></div>
+      <div class="card-body">
+        <form method="post" action="{{ url_for('settings.account_password') }}" autocomplete="off">
+          {{ csrf() }}
+          <div class="mb-3"><label class="edit-label" for="p-current">Parola actuală</label>
+            <input type="password" class="form-control" id="p-current" name="current" required autocomplete="current-password"></div>
+          <div class="mb-3"><label class="edit-label" for="p-new">Parola nouă</label>
+            <input type="password" class="form-control" id="p-new" name="new" required minlength="{{ password_min }}" autocomplete="new-password">
+            <div class="form-text">Cel puțin {{ password_min }} caractere.</div></div>
+          <div class="mb-3"><label class="edit-label" for="p-confirm">Confirmă parola nouă</label>
+            <input type="password" class="form-control" id="p-confirm" name="confirm" required minlength="{{ password_min }}" autocomplete="new-password"></div>
+          <button class="btn btn-primary btn-pill btn-sm" type="submit">Schimbă parola</button>
+        </form>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

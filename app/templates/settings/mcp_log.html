@@ -1,0 +1,47 @@
+{% extends "settings/_layout.html" %}
+{% block title %}Jurnal MCP | Setări | Scan Pret{% endblock %}
+
+{% block settings_content %}
+<section class="card">
+  <div class="card-header d-flex flex-wrap gap-2 justify-content-between align-items-center">
+    <span><i class="fas fa-list me-2"></i><strong>Jurnalul apelurilor MCP</strong> <span class="small text-muted">· ultimele 200 · argumentele nu se salvează</span></span>
+    <div class="d-flex gap-2">
+      <form method="get" class="d-flex gap-1">
+        <select name="agent" class="form-select form-select-sm">
+          <option value="">toți agenții</option>
+          {% for n in agent_names %}<option value="{{ n }}" {% if n == selected_agent %}selected{% endif %}>{{ n }}</option>{% endfor %}
+        </select>
+        <select name="errors" class="form-select form-select-sm"><option value="">toate</option><option value="1" {% if only_errors %}selected{% endif %}>doar erori</option></select>
+        <button class="btn btn-soft btn-sm" type="submit">Filtrează</button>
+      </form>
+      {% if calls %}
+      <form method="post" action="{{ url_for('settings.mcp_log_clear') }}" onsubmit="return confirm('Golești jurnalul?');">
+        {{ csrf() }}<button class="btn btn-outline-secondary btn-sm" type="submit">Golește</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+  {% if calls %}
+  <div class="table-responsive">
+    <table class="table table-sm mb-0">
+      <thead><tr><th>Când (UTC)</th><th>Agent</th><th>Metodă</th><th>Unealtă</th><th>Rezultat</th><th>Durată</th><th>IP</th></tr></thead>
+      <tbody>
+        {% for c in calls %}
+        <tr>
+          <td class="small">{{ c.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+          <td class="small">{{ c.agent_name or '' }}</td>
+          <td class="small"><code>{{ c.method }}</code></td>
+          <td class="small">{% if c.tool %}<code>{{ c.tool }}</code>{% endif %}</td>
+          <td>{% if c.ok %}<span class="badge bg-success">ok</span>{% else %}<span class="badge bg-danger">{{ c.error_code or 'eroare' }}</span>{% endif %}</td>
+          <td class="small">{{ c.duration_ms }} ms</td>
+          <td class="small">{{ c.client_ip or '' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="card-body small text-muted">Niciun apel.</div>
+  {% endif %}
+</section>
+{% endblock %}

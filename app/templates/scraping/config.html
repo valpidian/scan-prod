@@ -12,6 +12,10 @@
     <small class="text-muted fw-normal ms-1">{{ competitor.display_name }}</small>
   </h4>
   <div class="ms-auto d-flex gap-2">
+    <a href="{{ url_for('site_profiles.source', code=competitor.internal_code) }}" class="btn btn-primary btn-sm btn-pill"
+       title="Recunoaște platforma site-ului, evaluează și optimizează selectorii pe pagini reale">
+      <i class="fas fa-wand-magic-sparkles me-1"></i>Profil și optimizare
+    </a>
     {% if stats.total > 0 %}
       <span class="badge bg-warning text-dark align-self-center">{{ stats.pending }} pending</span>
       <span class="badge bg-success align-self-center">{{ stats.scraped }} scraped</span>
@@ -251,6 +255,12 @@
       <button type="button" class="btn btn-soft btn-sm btn-pill" id="btn-discover" onclick="discoverSelectors()">
         <i class="fas fa-magic me-1"></i>Descopera automat
       </button>
+    </div>
+    <div class="alert alert-info small py-2 mb-3">
+      <i class="fas fa-lightbulb me-1"></i>Nu ești sigur ce selectori merg?
+      <a href="{{ url_for('site_profiles.source', code=competitor.internal_code) }}">Profil și optimizare</a>
+      compară configurarea actuală cu datele structurate, profilul platformei și profilurile salvate, pe mai multe
+      pagini reale, și îți recomandă cel mai bun selector pe fiecare câmp.
     </div>
     <div id="discover-result" class="d-none mb-3"></div>
 
@@ -1417,7 +1427,8 @@ function testSingleSelector(fieldName) {
   .then(data => {
     const field = fieldName.replace('sel_','');
     const val = data[field];
-    const source = field === 'categorie' && data.categorie_sursa ? ` (sursa: ${data.categorie_sursa})` : '';
+    const sourceKey = field === 'categorie' ? 'categorie_sursa' : (field === 'brand' ? 'brand_sursa' : null);
+    const source = sourceKey && data[sourceKey] ? ` (sursa: ${data[sourceKey]})` : '';
     alert(val ? `✓ ${field}: ${val}${source}` : `✗ ${field}: negasit`);
   });
 }

@@ -1,0 +1,47 @@
+{% extends "settings/_layout.html" %}
+{% block title %}Setări | Scan Pret{% endblock %}
+
+{% block settings_content %}
+<section class="card mb-4">
+  <div class="card-body">
+    <span class="eyebrow">Configurare</span>
+    <h2 class="h4 mb-2">Setări</h2>
+    <p class="text-muted mb-0">
+      Contul tău, utilizatorii aplicației, agenții AI conectați prin MCP, parametrii de lucru și starea sistemului.
+      {% if not is_admin %}Unele secțiuni sunt vizibile doar pentru administratori.{% endif %}
+    </p>
+  </div>
+</section>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="card h-100"><div class="card-body">
+      <div class="small text-muted">Server MCP</div>
+      <div class="h5 mb-0">{% if mcp.enabled %}<span class="text-success">activ</span>{% else %}<span class="text-secondary">oprit</span>{% endif %}</div>
+    </div></div>
+  </div>
+  <div class="col-md-4">
+    <div class="card h-100"><div class="card-body">
+      <div class="small text-muted">Agenți AI activi</div>
+      <div class="h5 mb-0">{{ mcp.active }} <span class="small text-muted">din {{ mcp.agents }}</span></div>
+    </div></div>
+  </div>
+  <div class="col-md-4">
+    <div class="card h-100"><div class="card-body">
+      <div class="small text-muted">Contul tău</div>
+      <div class="h5 mb-0">{{ current_user.username }} <span class="small text-muted">({{ current_user.role }})</span></div>
+    </div></div>
+  </div>
+</div>
+
+<div class="row g-3">
+  {% for s in sections %}
+  <div class="col-md-6 col-xl-4">
+    <a class="settings-tile" href="{{ url_for(s.endpoint) }}">
+      <span class="settings-tile-icon"><i class="fas {{ s.icon }}"></i></span>
+      <span><strong>{{ s.title }}</strong><small>{{ s.text }}</small></span>
+    </a>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

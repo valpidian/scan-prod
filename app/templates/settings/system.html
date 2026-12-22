@@ -1,0 +1,46 @@
+{% extends "settings/_layout.html" %}
+{% block title %}Sistem | Setări | Scan Pret{% endblock %}
+
+{% block settings_content %}
+<div class="row g-4">
+  <div class="col-lg-7">
+    <section class="card h-100">
+      <div class="card-header"><i class="fas fa-server me-2"></i><strong>Server și bază de date</strong></div>
+      <div class="card-body">
+        <dl class="settings-kv">
+          {% for label, value in info %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}
+          <dt>Server MCP</dt><dd>{% if mcp.enabled %}activ · {{ mcp.active }} agenți activi{% else %}oprit{% endif %}</dd>
+        </dl>
+      </div>
+    </section>
+  </div>
+  <div class="col-lg-5">
+    <section class="card h-100">
+      <div class="card-header"><i class="fas fa-database me-2"></i><strong>Versiunea schemei</strong></div>
+      <div class="card-body">
+        <dl class="settings-kv">
+          <dt>În baza de date</dt><dd><code>{{ schema.current or '—' }}</code></dd>
+          <dt>În cod</dt><dd>{% for h in schema.heads %}<code>{{ h }}</code> {% else %}—{% endfor %}</dd>
+        </dl>
+        {% if schema.up_to_date %}
+          <div class="alert alert-success small mt-3 mb-0">Schema e la zi.</div>
+        {% else %}
+          <div class="alert alert-warning small mt-3 mb-0">Baza nu e la ultima versiune. Administratorul serverului rulează <code>flask db upgrade</code> (cu copie de siguranță înainte).</div>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+  <div class="col-12">
+    <section class="card">
+      <div class="card-header"><strong>Numărători</strong></div>
+      <div class="card-body">
+        <div class="row g-3">
+          {% for label, value in counts %}
+          <div class="col-6 col-md-4 col-xl"><div class="small text-muted">{{ label }}</div><div class="h5 mb-0">{{ value }}</div></div>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

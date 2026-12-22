@@ -215,6 +215,59 @@ class RebuildCatalogTests(_CatalogDbCase):
         self.assertEqual(OwnProductCategory.query.filter_by(product_id=product.id).count(), 0)
 
 
+class SourceBrandRepairTests(_CatalogDbCase):
+    """B1 pe produse salvate: sursa proprie are „SPERONI” peste tot, deși titlurile spun altceva."""
+
+    def setUp(self):
+        super().setUp()
+        CompetitorProduct.query.delete()
+        titles = ["Pompa IBO SWQ"] * 8 + ["Pompa STAGER X"] * 2 + ["Pompa Speroni CAM"] * 3 + ["Pompa"] * 1
+        for title in titles:
+            product = self._product("OWN1", "SPERONI", "Pompe")
+            product.title = title
+        for _ in range(3):
+            self._product("CMP1", "IBO", "Pompe")
+        product = self._product("CMP1", "Alt Site", "Pompe")
+        product.title = "Pompa STAGER Y"
+        db.session.commit()
+        catalog.rebuild_catalog()
+
+    def test_title_proposals_then_repair_then_rebuild(self):
+        data = catalog.catalog_overview()
+        self.assertEqual([row["variant"] for row in data["title_proposals"]], ["IBO"])
+        speroni = next(row for row in data["brands"] if row["brand"].name == "SPERONI")
+        self.assertEqual((speroni["own_products"], speroni["own_in_titles"]), (14, 3))
+
+        # fără IBO și STAGER în dicționar nu există dovada valorii fixe: nu se schimbă nimic
+        self.assertEqual(catalog.plan_source_brands("OWN1").changes, [])
+
+        catalog.add_brand("IBO")
+        catalog.add_brand("stager")
+        with self.assertRaises(catalog.CatalogError):
+            catalog.add_brand("Ibo")
+        plan = catalog.apply_source_brands("OWN1")
+        self.assertTrue(plan.fixed_value)
+        brands = sorted((p.brand or "-") for p in CompetitorProduct.query.filter_by(cod_competitor="OWN1"))
+        self.assertEqual(brands, ["-"] + ["IBO"] * 8 + ["SPERONI"] * 3 + ["STAGER"] * 2)
+
+        catalog.rebuild_catalog()
+        self.assertEqual({k: v[0] for k, v in self._pairs().items()},
+                         {("IBO", "Pompe"): 8, ("SPERONI", "Pompe"): 3, ("STAGER", "Pompe"): 2})
+        self.assertEqual(catalog.apply_source_brands("OWN1").changes, [])  # a doua aplicare nu mai schimbă
+
+    def test_site_name_brand_fixed_by_job_repair(self):
+        from app.services.web_scraping_service import repair_job_brands
+
+        catalog.add_brand("STAGER")
+        competitor = Competitor.query.filter_by(internal_code="CMP1").one()
+        competitor.source_host = "altsite.test"
+        db.session.commit()
+        ids = [p.id for p in CompetitorProduct.query.filter_by(cod_competitor="CMP1", brand="Alt Site")]
+        self.assertEqual(repair_job_brands("CMP1", ids), 1)
+        self.assertEqual(db.session.get(CompetitorProduct, ids[0]).brand, "STAGER")
+        self.assertEqual(repair_job_brands("CMP1", []), 0)
+
+
 class CatalogRoutesTests(_CatalogDbCase):
     def setUp(self):
         super().setUp()
@@ -243,6 +296,17 @@ class CatalogRoutesTests(_CatalogDbCase):
         self.assertIn("Pompe &gt; Submersibile", html)
         self.assertIn("IBO POLONIA", html)
         self.assertIn("ALT-SITE", html)
+
+    def test_brand_add_and_source_repair_routes(self):
+        client = self._client("admin1")
+        client.post("/catalog/rebuild")
+        self.assertEqual(client.post("/catalog/brands/add", data={"name": "Wilo"}).status_code, 302)
+        self.assertIsNotNone(Brand.query.filter_by(name="WILO").first())
+        response = client.post("/catalog/sources/OWN1/brands")
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response.headers["Location"].endswith("#verificare-brand"))
+        html = client.get("/catalog/brands").get_data(as_text=True)
+        self.assertIn("Verificarea brandului pe surse", html)
 
     def test_operator_can_view_but_not_change(self):
         client = self._client("operator1")
