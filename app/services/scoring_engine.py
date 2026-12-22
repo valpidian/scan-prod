@@ -2,9 +2,49 @@
 Motor de scoring bazat pe reguli configurabile din DB.
 Extinde matching_service.py cu suport pentru MatchingRule.
 """
+import re
 from difflib import SequenceMatcher
 
 from app.services.matching_service import extract_model, normalize_sku
+
+
+_NON_ALNUM_RE = re.compile(r"[^A-Z0-9]+")
+_TOKEN_RE = re.compile(r"[A-Z0-9]+")
+
+
+def _normalize_free_text(text: str) -> str:
+    if not text:
+        return ""
+    return _NON_ALNUM_RE.sub(" ", text.upper()).strip()
+
+
+def _build_sku_scenarios(sku: str) -> dict:
+    """
+    Construieste scenarii interne pentru SKU matching tolerant:
+    - compact: 20-40-etd -> 2040ETD
+    - tokens: ['20', '40', 'ETD']
+    - token_pattern: 20\\W*40\\W*ETD
+    """
+    sku_up = (sku or "").upper().strip()
+    compact = normalize_sku(sku_up)
+    tokens = [t for t in _TOKEN_RE.findall(sku_up) if t]
+    token_pattern = None
+    if tokens:
+        token_pattern = re.compile(r"\b" + r"\W*".join(re.escape(t) for t in tokens) + r"\b")
+    return {"compact": compact, "tokens": tokens, "token_pattern": token_pattern}
+
+
+def _sku_text_match(scenarios: dict, text: str) -> bool:
+    if not text:
+        return False
+    text_up = (text or "").upper()
+    text_compact = normalize_sku(text_up)
+    if scenarios["compact"] and scenarios["compact"] in text_compact:
+        return True
+    pattern = scenarios.get("token_pattern")
+    if pattern and pattern.search(_normalize_free_text(text_up)):
+        return True
+    return False
 
 
 def score_pair_with_rules(source, candidate, rules: list) -> tuple[float, dict]:
@@ -16,8 +56,12 @@ def score_pair_with_rules(source, candidate, rules: list) -> tuple[float, dict]:
     breakdown = {}
     score = 0.0
 
-    src_sku_norm = normalize_sku(source.sku or "")
-    cnd_sku_norm = normalize_sku(candidate.sku or "")
+    src_sku_raw = source.sku or ""
+    cnd_sku_raw = candidate.sku or ""
+    src_sku_norm = normalize_sku(src_sku_raw)
+    cnd_sku_norm = normalize_sku(cnd_sku_raw)
+    src_scen = _build_sku_scenarios(src_sku_raw)
+    cnd_scen = _build_sku_scenarios(cnd_sku_raw)
 
     # ── 1. SKU exact ─────────────────────────────────────────────────────────
     if "sku_exact" in rule_map and src_sku_norm and src_sku_norm == cnd_sku_norm:
@@ -35,16 +79,22 @@ def score_pair_with_rules(source, candidate, rules: list) -> tuple[float, dict]:
     # ── 3. SKU in titlu / descriere (bidirectional) ────────────────────────────
     if "sku_in_title" in rule_map:
         r = rule_map["sku_in_title"]
-        src_sku_up = (source.sku or "").upper()
-        cnd_sku_up = (candidate.sku or "").upper()
-        cnd_title  = (candidate.title or "").upper()
-        cnd_desc   = (candidate.descriere or "").upper()
-        src_title  = (source.title or "").upper()
-        src_desc   = (source.descriere or "").upper()
-        if src_sku_up and (src_sku_up in cnd_title or src_sku_up in cnd_desc):
+        cnd_title  = candidate.title or ""
+        cnd_desc   = candidate.descriere or ""
+        src_title  = source.title or ""
+        src_desc   = source.descriere or ""
+        if src_scen["compact"] and (
+            _sku_text_match(src_scen, cnd_title) or
+            _sku_text_match(src_scen, cnd_desc) or
+            _sku_text_match(src_scen, cnd_sku_raw)
+        ):
             score = max(score, r.weight)
             breakdown["SKU sursa in text candidat"] = r.weight
-        if cnd_sku_up and (cnd_sku_up in src_title or cnd_sku_up in src_desc):
+        if cnd_scen["compact"] and (
+            _sku_text_match(cnd_scen, src_title) or
+            _sku_text_match(cnd_scen, src_desc) or
+            _sku_text_match(cnd_scen, src_sku_raw)
+        ):
             score = max(score, r.weight)
             breakdown["SKU candidat in text sursa"] = r.weight
 

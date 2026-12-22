@@ -1,0 +1,85 @@
+﻿<div class="col-lg-2 ai-batch-config-col">
+  <div class="card mb-4">
+    <div class="card-header"><i class="fas fa-building me-2 text-primary"></i><strong>Search candidates from</strong></div>
+    <div class="card-body">
+      {% if target_competitors %}
+        <div class="mb-2">
+          <button type="button" class="btn btn-soft btn-pill btn-sm me-1" onclick="selectAllCompetitors(true)">All</button>
+          <button type="button" class="btn btn-soft btn-pill btn-sm" onclick="selectAllCompetitors(false)">None</button>
+        </div>
+        {% for competitor in target_competitors %}
+        <div class="form-check mb-2">
+          <input class="form-check-input competitor-check" type="checkbox"
+                 value="{{ competitor.internal_code }}" id="comp-{{ competitor.internal_code }}" checked>
+          <label class="form-check-label" for="comp-{{ competitor.internal_code }}">
+            <span class="association-pill me-1">{{ competitor.internal_code }}</span>
+            <small>{{ competitor.display_name }}</small>
+          </label>
+        </div>
+        {% endfor %}
+        <small class="text-muted d-block mt-2">Unchecked = excluded from candidate search.</small>
+      {% else %}
+        <p class="text-muted small mb-0">No other available competitors.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card mb-4">
+    <div class="card-header"><i class="fas fa-sliders-h me-2"></i><strong>Execution settings</strong></div>
+    <div class="card-body">
+      <div class="mb-3">
+        <label class="edit-label">Concurrency (parallel prompts)</label>
+        <div class="d-flex align-items-center gap-2">
+          <input type="range" class="form-range" id="concurrency" min="1" max="10" value="3" style="flex:1;">
+          <span id="concurrency-val" class="badge bg-primary" style="min-width:28px;">3</span>
+        </div>
+        <small class="text-muted">Recommended: 3-5.</small>
+      </div>
+      <div class="mb-3">
+        <label class="edit-label">Delay between requests (ms)</label>
+        <input type="number" class="form-control form-control-sm" id="delay-ms" value="500" min="0" max="5000" step="100">
+      </div>
+      <div class="mb-0">
+        <label class="edit-label">Association prompt</label>
+        <select class="form-select form-select-sm mb-2" id="prompt-selector">
+          <option value="">-- from AI config --</option>
+          {% for prompt in prompts %}
+          <option value="{{ prompt.id }}"
+                  data-description="{{ prompt.description or '' }}"
+                  data-body="{{ prompt.body | e }}">
+            {{ prompt.name }}{% if prompt.is_system %} *{% endif %}
+          </option>
+          {% endfor %}
+        </select>
+        <small class="text-muted d-block mb-1" id="prompt-desc-hint"></small>
+        <details id="prompt-preview-details">
+          <summary class="text-muted small pointer">Preview / manual edit</summary>
+          <textarea class="form-control form-control-sm font-monospace mt-1" id="custom-prompt" rows="5"
+                    placeholder="Select a prompt or write a custom one..."></textarea>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header d-flex align-items-center justify-content-between">
+      <span><i class="fas fa-list me-2"></i><strong>Queue</strong></span>
+      <span class="badge bg-secondary">{{ products|length }}</span>
+    </div>
+    <div class="card-body p-0 queue-wrapper">
+      <table class="table table-sm mb-0">
+        <tbody>
+          {% for product in products %}
+          <tr id="queue-row-{{ product.id }}">
+            <td class="queue-status"><span id="qstatus-{{ product.id }}">...</span></td>
+            <td><code class="small">{{ product.sku }}</code></td>
+            <td><small>{{ product.title[:35] }}{% if product.title|length > 35 %}...{% endif %}</small></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+

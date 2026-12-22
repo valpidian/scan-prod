@@ -13,12 +13,15 @@ bp = Blueprint("competitors", __name__)
 def index():
     if request.method == "POST":
         source_url = request.form.get("source_url", "").strip()
+        source_type = (request.form.get("source_type") or "competitor").strip().lower()
+        if source_type not in {"own", "competitor"}:
+            source_type = "competitor"
         if not source_url:
             flash("Completeaza URL-ul competitorului.", "warning")
             return redirect(url_for("competitors.index"))
 
         try:
-            competitor, created = create_or_get_competitor(source_url)
+            competitor, created = create_or_get_competitor(source_url, source_type=source_type)
             if created:
                 create_notification(
                     "Competitor adaugat",
@@ -57,6 +60,8 @@ def detail(code):
 def save(code):
     competitor = Competitor.query.filter_by(internal_code=code).first_or_404()
     competitor.display_name   = request.form.get("display_name", competitor.display_name).strip()
+    source_type = (request.form.get("source_type") or competitor.source_type or "competitor").strip().lower()
+    competitor.source_type = source_type if source_type in {"own", "competitor"} else "competitor"
     competitor.price_selector = request.form.get("price_selector", "").strip() or None
     competitor.is_active      = request.form.get("is_active") == "1"
     db.session.commit()
@@ -65,7 +70,6 @@ def save(code):
 
 
 @bp.route("/<code>/test-selector", methods=["POST"])
-@csrf.exempt
 def test_selector(code):
     from app.services.scraper_service import scrape_price
     data = request.get_json()
@@ -80,7 +84,6 @@ def test_selector(code):
 
 
 @bp.route("/<code>/selector", methods=["POST"])
-@csrf.exempt
 def update_selector(code):
     competitor = Competitor.query.filter_by(internal_code=code).first_or_404()
     data = request.get_json()
@@ -90,7 +93,6 @@ def update_selector(code):
 
 
 @bp.route("/<code>/scrape", methods=["POST"])
-@csrf.exempt
 def scrape(code):
     from app.models.competitor_product import CompetitorProduct
     from app.models.price_history import PriceHistory

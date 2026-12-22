@@ -1,0 +1,25 @@
+﻿.edit-label { display:block; font-size:0.72rem; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; color:var(--text-muted); margin-bottom:4px; }
+.result-row-ok { background:rgba(25,135,84,0.05); }
+.result-row-none { background:rgba(255,193,7,0.04); }
+.result-row-err { background:rgba(220,53,69,0.05); }
+.matched-product { background:rgba(25,135,84,0.06); border-radius:6px; padding:4px 8px; margin-bottom:4px; }
+.sort-col { cursor:pointer; user-select:none; white-space:nowrap; }
+.pointer { cursor: pointer; }
+.queue-wrapper { max-height:280px; overflow-y:auto; }
+.results-wrapper { max-height:600px; overflow-y:auto; }
+.queue-status { width:28px; }
+.results-check-col { width:30px; }
+.progress-thin { height:6px; }
+#progress-bar { width:0%; transition:width 0.3s; }
+
+@media (min-width: 992px) {
+  .ai-batch-layout .ai-batch-config-col {
+    flex: 0 0 16.666667%;
+    max-width: 16.666667%;
+  }
+
+  .ai-batch-layout .ai-batch-results-col {
+    flex: 0 0 83.333333%;
+    max-width: 83.333333%;
+  }
+}

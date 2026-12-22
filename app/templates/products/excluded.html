@@ -31,7 +31,7 @@
             <td>
               {% if p1 %}
                 <small class="text-muted d-block">
-                  #{{ p1.id }} &middot;
+                  <a href="{{ url_for('products.detail', product_id=p1.id) }}" class="text-decoration-none">#{{ p1.id }}</a> &middot;
                   <span class="association-pill">{{ p1.cod_competitor }}</span>
                   {% if competitors_map.get(p1.cod_competitor) %}
                     {{ competitors_map[p1.cod_competitor] }}
@@ -52,7 +52,7 @@
             <td>
               {% if p2 %}
                 <small class="text-muted d-block">
-                  #{{ p2.id }} &middot;
+                  <a href="{{ url_for('products.detail', product_id=p2.id) }}" class="text-decoration-none">#{{ p2.id }}</a> &middot;
                   <span class="association-pill">{{ p2.cod_competitor }}</span>
                   {% if competitors_map.get(p2.cod_competitor) %}
                     {{ competitors_map[p2.cod_competitor] }}

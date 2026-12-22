@@ -4,6 +4,9 @@ from app.extensions import db
 
 class ScrapingUrl(db.Model):
     __tablename__ = "scraping_urls"
+    __table_args__ = (
+        db.Index("ix_su_competitor_status", "competitor_code", "status"),
+    )
 
     id = db.Column(db.Integer, primary_key=True)
     competitor_code = db.Column(db.String(32), nullable=False, index=True)

@@ -5,6 +5,10 @@ from app.extensions import db
 
 class CompetitorProduct(db.Model):
     __tablename__ = "competitor_products"
+    __table_args__ = (
+        db.Index("ix_cp_competitor_sku", "cod_competitor", "sku"),
+        db.Index("ix_cp_competitor_imported_at", "cod_competitor", "imported_at"),
+    )
 
     id = db.Column(db.Integer, primary_key=True)
     cod_competitor = db.Column(db.String(50), nullable=False, index=True)

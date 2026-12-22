@@ -169,7 +169,19 @@ def _is_page_url(url):
 def fetch_sitemap_urls(sitemap_url, url_filter=None, timeout=15):
     """Extrage URL-uri dintr-un sitemap XML (inclusiv sitemap index).
     Filtreaza automat URL-uri de imagini/media (image:loc si extensii media)."""
-    resp = _get(sitemap_url, timeout=timeout)
+    from urllib.parse import urlparse
+    try:
+        resp = _get(sitemap_url, timeout=timeout)
+    except Exception as exc:
+        # Shopify poate returna 400 pe sitemap_products_*.xml;
+        # fallback robust pe sitemap index.
+        lower_url = (sitemap_url or "").lower()
+        if "sitemap_products_" in lower_url and ".xml" in lower_url:
+            parsed = urlparse(sitemap_url)
+            fallback = f"{parsed.scheme}://{parsed.netloc}/sitemap.xml"
+            resp = _get(fallback, timeout=timeout)
+        else:
+            raise exc
     soup = BeautifulSoup(resp.content, "xml")
 
     sitemaps = soup.find_all("sitemap")
@@ -218,9 +230,324 @@ def collect_urls(sources, url_filter=None):
     return result
 
 
-def _extract(soup, selector):
+def discover_category_product_urls(
+    category_url,
+    url_filter=None,
+    max_pages=120,
+    timeout=15,
+    user_agent=None,
+    session=None,
+):
+    """Crawl simplu de categorie/subcategorie si extragere URL-uri de produs.
+    Strategia combina:
+    1) semnale Schema.org/JSON-LD Product;
+    2) euristici pe URL/atribute/clase;
+    3) parcurgere BFS pe acelasi domeniu.
+    """
+    from urllib.parse import urljoin, urlparse
+
+    if not category_url:
+        return {"visited": 0, "candidates": 0, "product_urls": [], "errors": ["category_url lipsa"]}
+
+    base_host = urlparse(category_url).netloc.lower()
+    http_session = session or make_session(user_agent=user_agent, base_url=category_url, block_resources=True)
+    queue = [category_url]
+    visited = set()
+    product_urls = set()
+    candidate_pages = set()
+    errors = []
+
+    product_hints = (
+        "/produs", "/product", "/p/", "/item/", "/shop/", "/catalog/product", "/products/"
+    )
+    category_hints = (
+        "/categorie", "/category", "/catalog", "/shop", "/collections", "/produse", "/products"
+    )
+    deny_parts = ("#","javascript:","mailto:","tel:")
+
+    def _meta_content(soup, key, attr="property"):
+        tag = soup.find("meta", attrs={attr: key})
+        if not tag:
+            return ""
+        return (tag.get("content") or "").strip().lower()
+
+    def _is_product_by_meta(soup):
+        og_type = _meta_content(soup, "og:type", "property")
+        if og_type in {"product", "og:product"} or og_type.startswith("product"):
+            return True
+        # fallback-uri utile pe magazine diferite
+        product_meta_keys = [
+            ("property", "product:price:amount"),
+            ("property", "product:retailer_item_id"),
+            ("property", "product:item_id"),
+            ("property", "product:brand"),
+            ("name", "sku"),
+        ]
+        for attr_name, key in product_meta_keys:
+            if _meta_content(soup, key, attr_name):
+                return True
+        return False
+
+    def is_same_host(u):
+        return urlparse(u).netloc.lower() == base_host
+
+    def normalize(u):
+        try:
+            p = urlparse(u)
+            return f"{p.scheme}://{p.netloc}{p.path}".rstrip("/")
+        except Exception:
+            return u
+
+    while queue and len(visited) < max_pages:
+        current = queue.pop(0)
+        current = normalize(current)
+        if current in visited:
+            continue
+        visited.add(current)
+
+        try:
+            resp, _, err = _get_with_retry(
+                current, timeout=timeout, max_retries=1, retry_delay=1.5, user_agent=user_agent, session=http_session
+            )
+            if err or resp is None:
+                errors.append(f"{current}: {err or 'no response'}")
+                continue
+            soup = BeautifulSoup(resp.text, "html.parser")
+            structured = _extract_structured(resp.text, current) or {}
+            is_product_page = _is_product_by_meta(soup) or bool(structured.get("sku"))
+            if is_product_page:
+                product_urls.add(current)
+
+            for a in soup.select("a[href]"):
+                href = (a.get("href") or "").strip()
+                if not href or any(href.lower().startswith(x) for x in deny_parts):
+                    continue
+                full = normalize(urljoin(current, href))
+                if not full.startswith("http") or not is_same_host(full) or not _is_page_url(full):
+                    continue
+                low = full.lower()
+                txt = (a.get_text(" ", strip=True) or "").lower()
+                cls = " ".join(a.get("class", [])).lower()
+
+                is_product = (
+                    any(h in low for h in product_hints)
+                    or "add-to-cart" in cls
+                    or "product" in cls
+                    or "sku" in txt
+                )
+                is_category = any(h in low for h in category_hints) or "category" in cls or "categorie" in cls
+
+                if url_filter:
+                    try:
+                        if re.search(url_filter, full, flags=re.IGNORECASE):
+                            is_product = True
+                    except re.error:
+                        pass
+
+                if is_product:
+                    product_urls.add(full)
+                elif is_category and full not in visited and full not in queue:
+                    queue.append(full)
+                    candidate_pages.add(full)
+
+            # paginare categorie
+            for nxt in soup.select("a[rel='next'], a.next, .pagination a[href]"):
+                href = (nxt.get("href") or "").strip()
+                if not href:
+                    continue
+                full = normalize(urljoin(current, href))
+                if full.startswith("http") and is_same_host(full) and _is_page_url(full):
+                    if full not in visited and full not in queue:
+                        queue.append(full)
+                        candidate_pages.add(full)
+
+        except Exception as exc:
+            errors.append(f"{current}: {exc}")
+
+    product_list = sorted(product_urls)
+    return {
+        "visited": len(visited),
+        "candidates": len(candidate_pages),
+        "product_urls": product_list,
+        "errors": errors[:25],
+    }
+
+
+def diagnose_product_metadata(url, timeout=15, user_agent=None, session=None):
+    """Diagnostic rapid pentru identificarea unei pagini de produs prin metadata."""
+    if not url:
+        return {"ok": False, "error": "URL lipsa"}
+    http_session = session or make_session(user_agent=user_agent, base_url=url, block_resources=True)
+    resp, duration_ms, err = _get_with_retry(
+        url, timeout=timeout, max_retries=1, retry_delay=1.5, user_agent=user_agent, session=http_session
+    )
+    if err or resp is None:
+        return {"ok": False, "error": err or "no response", "duration_ms": duration_ms}
+
+    soup = BeautifulSoup(resp.text, "html.parser")
+    structured = _extract_structured(resp.text, url) or {}
+
+    def _meta(prop=None, name=None):
+        tag = None
+        if prop:
+            tag = soup.find("meta", attrs={"property": prop})
+        elif name:
+            tag = soup.find("meta", attrs={"name": name})
+        if not tag:
+            return ""
+        return (tag.get("content") or "").strip()
+
+    og_type = _meta(prop="og:type")
+    product_signals = {
+        "og_type": og_type,
+        "product_price_amount": _meta(prop="product:price:amount"),
+        "product_retailer_item_id": _meta(prop="product:retailer_item_id"),
+        "product_item_id": _meta(prop="product:item_id"),
+        "product_brand": _meta(prop="product:brand"),
+        "meta_sku": _meta(name="sku"),
+        "structured_sku": str(structured.get("sku") or ""),
+        "structured_title": str(structured.get("title") or ""),
+    }
+    is_product = (
+        og_type.lower().startswith("product")
+        or bool(product_signals["product_price_amount"])
+        or bool(product_signals["product_retailer_item_id"])
+        or bool(product_signals["product_item_id"])
+        or bool(product_signals["meta_sku"])
+        or bool(product_signals["structured_sku"])
+    )
+    return {
+        "ok": True,
+        "url": url,
+        "is_product": is_product,
+        "signals": product_signals,
+        "duration_ms": duration_ms,
+    }
+
+
+def discover_category_product_urls_v2(
+    category_url,
+    url_filter=None,
+    max_pages=200,
+    max_links=5000,
+    timeout=15,
+    user_agent=None,
+    session=None,
+    progress_callback=None,
+):
+    """Crawl pe 2 faze:
+    1) colecteaza toate linkurile interne (deduplicat);
+    2) verifica fiecare link pentru semnale metadata de produs.
+    """
+    from urllib.parse import urljoin, urlparse
+
+    if not category_url:
+        return {"visited_pages": 0, "all_links_count": 0, "checked_links": 0, "product_urls": [], "errors": ["category_url lipsa"]}
+
+    base_host = urlparse(category_url).netloc.lower()
+    http_session = session or make_session(user_agent=user_agent, base_url=category_url, block_resources=True)
+
+    # Faza 1: colectare linkuri
+    queue = [category_url]
+    visited_pages = set()
+    all_links = set()
+    errors = []
+    deny_prefix = ("#", "javascript:", "mailto:", "tel:")
+
+    def _norm(u):
+        p = urlparse(u)
+        return f"{p.scheme}://{p.netloc}{p.path}".rstrip("/")
+
+    while queue and len(visited_pages) < max_pages and len(all_links) < max_links:
+        current = _norm(queue.pop(0))
+        if current in visited_pages:
+            continue
+        visited_pages.add(current)
+        try:
+            resp, _, err = _get_with_retry(
+                current, timeout=timeout, max_retries=1, retry_delay=1.0, user_agent=user_agent, session=http_session
+            )
+            if err or resp is None:
+                errors.append(f"{current}: {err or 'no response'}")
+                continue
+            soup = BeautifulSoup(resp.text, "html.parser")
+            for a in soup.select("a[href]"):
+                href = (a.get("href") or "").strip()
+                if not href or any(href.lower().startswith(x) for x in deny_prefix):
+                    continue
+                full = _norm(urljoin(current, href))
+                parsed = urlparse(full)
+                if parsed.netloc.lower() != base_host:
+                    continue
+                if not full.startswith("http") or not _is_page_url(full):
+                    continue
+                all_links.add(full)
+                if full not in visited_pages and full not in queue and len(queue) < max_links:
+                    queue.append(full)
+        except Exception as exc:
+            errors.append(f"{current}: {exc}")
+        if progress_callback:
+            try:
+                progress_callback({
+                    "phase": "collect_links",
+                    "visited_pages": len(visited_pages),
+                    "queued_pages": len(queue),
+                    "all_links_count": len(all_links),
+                    "checked_links": 0,
+                    "product_hits": 0,
+                })
+            except Exception:
+                pass
+
+    # Faza 2: validare metadata produs
+    product_urls = []
+    checked = 0
+    for link in sorted(all_links):
+        checked += 1
+        diag = diagnose_product_metadata(
+            link,
+            timeout=timeout,
+            user_agent=user_agent,
+            session=http_session,
+        )
+        if not diag.get("ok"):
+            continue
+        is_product = diag.get("is_product", False)
+        if url_filter:
+            try:
+                is_product = is_product or bool(re.search(url_filter, link, flags=re.IGNORECASE))
+            except re.error:
+                pass
+        if is_product:
+            product_urls.append(link)
+        if progress_callback and (checked % 20 == 0 or checked == len(all_links)):
+            try:
+                progress_callback({
+                    "phase": "validate_metadata",
+                    "visited_pages": len(visited_pages),
+                    "queued_pages": len(queue),
+                    "all_links_count": len(all_links),
+                    "checked_links": checked,
+                    "product_hits": len(product_urls),
+                })
+            except Exception:
+                pass
+
+    return {
+        "visited_pages": len(visited_pages),
+        "all_links_count": len(all_links),
+        "checked_links": checked,
+        "product_urls": sorted(set(product_urls)),
+        "errors": errors[:50],
+    }
+
+
+def _extract(soup, selector, structured=None):
     if not selector:
         return None
+    if isinstance(selector, str) and selector.startswith("jsonld:"):
+        key = selector.split(":", 1)[1].strip().lower()
+        return (structured or {}).get(key)
     el = soup.select_one(selector)
     if not el:
         return None
@@ -318,18 +645,19 @@ def scrape_product_page(url, selectors, timeout=15, max_retries=2, retry_delay=5
         return {"url": url, "error": error or "No response", "duration_ms": duration_ms}
     try:
         soup = BeautifulSoup(resp.text, "html.parser")
-        raw_pret = _extract(soup, selectors.get("pret"))
+        structured = _extract_structured(resp.text, url)
+        raw_pret = _extract(soup, selectors.get("pret"), structured=structured)
         pret_val = normalize_price(raw_pret) if raw_pret else None
-        sku   = _extract(soup, selectors.get("sku")) or ""
-        title = _extract(soup, selectors.get("title")) or ""
+        sku   = _extract(soup, selectors.get("sku"), structured=structured) or ""
+        title = _extract(soup, selectors.get("title"), structured=structured) or ""
         return {
             "url": url,
             "sku":       normalize_text(sku) if sku else None,
             "title":     normalize_text(title) if title else None,
             "pret":      pret_val,
-            "brand":     normalize_text(_extract(soup, selectors.get("brand")) or "") or None,
-            "descriere": normalize_text(_extract(soup, selectors.get("descriere")) or "") or None,
-            "categorie": normalize_text(_extract(soup, selectors.get("categorie")) or "") or None,
+            "brand":     normalize_text(_extract(soup, selectors.get("brand"), structured=structured) or "") or None,
+            "descriere": normalize_text(_extract(soup, selectors.get("descriere"), structured=structured) or "") or None,
+            "categorie": normalize_text(_extract(soup, selectors.get("categorie"), structured=structured) or "") or None,
             "error":     None,
             "duration_ms": duration_ms,
         }
@@ -596,7 +924,7 @@ def auto_discover_selectors(url, timeout=15, user_agent=None, session=None):
         # ── NIVEL 2: Date structurate (JSON-LD, microdata) ──────────────────
         if struct_val and field not in seen:
             candidates.append({
-                "selector": None,  # No CSS selector for structured data
+                "selector": f"jsonld:{field}",
                 "preview": struct_val[:150],
                 "score": 95,
                 "source": "structured",
@@ -736,7 +1064,6 @@ def run_scraping_job(competitor_code, config, progress_callback=None):
                 descriere=result["descriere"],
                 categorie=result["categorie"],
                 url=url,
-                asociere="",
                 imported_at=import_timestamp,
             ))
             inserted += 1

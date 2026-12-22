@@ -12,3 +12,6 @@ from app.models.scraping_log import ScrapingLog
 from app.models.prompt_template import PromptTemplate
 from app.models.matching_rule import MatchingRule
 from app.models.product_match_score import ProductMatchScore
+from app.models.product_association import ProductAssociation
+from app.models.scraping_job import ScrapingJob
+from app.models.user import User

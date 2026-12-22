@@ -107,7 +107,6 @@ def import_csv(file_storage, competitor_code, upload_folder, mapping=None, defau
                         descriere=normalize_text(descriere) if descriere else None,
                         categorie=normalize_text(categorie) if categorie else None,
                         url=url or None,
-                        asociere="",
                         imported_at=import_timestamp,
                     )
                     db.session.add(product)

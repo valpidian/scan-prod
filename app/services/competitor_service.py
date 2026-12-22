@@ -43,10 +43,17 @@ def generate_internal_code() -> str:
     return f"CMP{max_number + 1:03d}"
 
 
-def create_or_get_competitor(source_url: str):
+def create_or_get_competitor(source_url: str, source_type: str = "competitor"):
+    normalized_type = (source_type or "competitor").strip().lower()
+    if normalized_type not in {"own", "competitor"}:
+        normalized_type = "competitor"
+
     normalized_url, host = normalize_competitor_url(source_url)
     existing = Competitor.query.filter_by(source_host=host).first()
     if existing:
+        if existing.source_type != normalized_type:
+            existing.source_type = normalized_type
+            db.session.commit()
         return existing, False
 
     competitor = Competitor(
@@ -54,6 +61,7 @@ def create_or_get_competitor(source_url: str):
         source_url=normalized_url,
         source_host=host,
         display_name=host,
+        source_type=normalized_type,
         is_active=True,
     )
     db.session.add(competitor)

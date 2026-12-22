@@ -1,52 +1,88 @@
 import json
+import logging
 
 
-DEFAULT_PROMPT = """Esti un expert in identificarea si potrivirea produselor tehnice/comerciale.
-Sarcina ta este sa analizezi un produs sursa si sa identifici produsele identice sau echivalente din lista de candidati.
+DEFAULT_PROMPT = """You are an expert in identifying and matching technical/commercial products.
+Your task is to analyze a source product and identify identical or equivalent products from the candidate list.
 
-REGULI STRICTE:
-1. SKU este criteriul PRINCIPAL. Daca SKU-ul sursa se regaseste in SKU-ul candidatului cu o potrivire de peste 90% (ignorand prefixe, sufixe, spatii, cratime) => potrivire SIGURA.
-2. Daca SKU-ul nu se potriveste suficient, analizeaza contextul: titlu + brand + specificatii tehnice din descriere.
-3. Deducere din context: extrage modelul tehnic din titlu (ex: "FTXP25" din "Daikin FTXP25 Inverter") si cauta-l in candidati.
-4. Un produs poate avea 1, 2 sau 3 potriviri (acelasi produs la competitori diferiti).
-5. IMPORTANT: Daca nu esti sigur (confidence < 0.6), returneaza lista goala. NU ghici.
+STRICT RULES:
+1. SKU is the PRIMARY criterion. If the source SKU appears in the candidate SKU with >90% similarity (ignoring prefixes, suffixes, spaces, hyphens), this is a CONFIDENT match.
+2. If SKU is not sufficiently similar, analyze context: title + brand + technical details from description.
+3. Context deduction: extract the technical model token from title (example: "FTXP25" from "Daikin FTXP25 Inverter") and search for it in candidates.
+4. A source product can have 1, 2, or 3 matches (same product at different competitors).
+5. IMPORTANT: If confidence < 0.6, return an empty list. Do not guess.
 
-PRODUS SURSA:
-- SKU: {sku}
-- Titlu: {title}
-- Brand: {brand}
-- Descriere: {descriere}
+SOURCE PRODUCT (JSON):
+{source_product_json}
 
-CANDIDAT (produse din alti competitori, fiecare cu ID unic):
-{candidates}
+CANDIDATE PRODUCTS (JSON array, each with unique id):
+{candidates_json}
 
-ANALIZA:
-1. Extrage modelul tehnic din SKU-ul sursa
-2. Cauta modelul in SKU-urile candidatilor (potrivire >= 90%)
-3. Verifica brand si titlu pentru confirmare
-4. Daca SKU nu e concludent, deduce din titlu si descriere
+ANALYSIS CHECKLIST:
+1. Extract technical model from source SKU/title.
+2. Search the model in candidate SKUs (>=90% normalized similarity).
+3. Validate using brand and title.
+4. If SKU is inconclusive, infer from title and description.
 
-Returneaza DOAR JSON, fara text suplimentar:
-{{"matched_ids": [<id1>, <id2>], "confidence": <0.0-1.0>, "reason": "<explicatie concisa: ce a determinat potrivirea>"}}
+Return ONLY JSON, with no extra text:
+{{"matched_ids": [<id1>, <id2>], "confidence": <0.0-1.0>, "reason": "<short reason: what determined the match>"}}
 
-Daca nu exista potrivire sigura:
-{{"matched_ids": [], "confidence": 0.0, "reason": "<de ce nu s-a gasit potrivire>"}}
+If there is no confident match:
+{{"matched_ids": [], "confidence": 0.0, "reason": "<why no confident match was found>"}}
 """
 
 
 def build_prompt(source_product, candidates, prompt_template=None):
     template = prompt_template or DEFAULT_PROMPT
+    source_payload = {
+        "id": source_product.id,
+        "sku": source_product.sku or "",
+        "title": source_product.title or "",
+        "brand": source_product.brand or "",
+        "description": (source_product.descriere or "")[:300],
+        "price": source_product.pret,
+        "competitor_code": source_product.cod_competitor or "",
+    }
+    candidate_payload = [
+        {
+            "id": c["product"].id,
+            "sku": c["product"].sku or "",
+            "title": c["product"].title or "",
+            "brand": c["product"].brand or "",
+            "description": (c["product"].descriere or "")[:300],
+            "price": c["product"].pret,
+            "competitor_code": c["product"].cod_competitor or "",
+            "score": c.get("score"),
+            "reason": c.get("reason", ""),
+        }
+        for c in candidates
+    ]
+    source_product_json = json.dumps(source_payload, ensure_ascii=False, indent=2)
+    candidates_json = json.dumps(candidate_payload, ensure_ascii=False, indent=2)
+
+    # Backward compatibility for older custom templates that still use {candidates}.
     candidate_lines = "\n".join([
         f"- ID: {c['product'].id} | SKU: {c['product'].sku} | Titlu: {c['product'].title} | Brand: {c['product'].brand} | Pret: {c['product'].pret}"
         for c in candidates
     ])
-    return template.format(
-        sku=source_product.sku or "",
-        title=source_product.title or "",
-        brand=source_product.brand or "",
-        descriere=(source_product.descriere or "")[:300],
-        candidates=candidate_lines,
-    )
+    values = {
+        "sku": source_product.sku or "",
+        "title": source_product.title or "",
+        "brand": source_product.brand or "",
+        "descriere": (source_product.descriere or "")[:300],
+        "candidates": candidate_lines,
+        "source_product_json": source_product_json,
+        "candidates_json": candidates_json,
+    }
+
+    try:
+        return template.format(**values)
+    except Exception as exc:
+        logging.getLogger(__name__).warning(
+            "Prompt template rendering failed. Falling back to DEFAULT_PROMPT. error=%s",
+            exc,
+        )
+        return DEFAULT_PROMPT.format(**values)
 
 
 def call_ai(prompt, config):
@@ -131,6 +167,6 @@ def parse_ai_response(raw_response):
                 "reason": data.get("reason", ""),
                 "raw": raw_response,
             }
-    except Exception:
-        pass
+    except Exception as exc:
+        logging.getLogger(__name__).warning("AI response parse failed: %s", exc)
     return {"matched_id": None, "matched_ids": [], "confidence": 0, "reason": "", "raw": raw_response}

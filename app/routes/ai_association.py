@@ -65,7 +65,6 @@ def associate_candidates(product_id):
 
 
 @bp.route("/associate/<int:product_id>/run", methods=["POST"])
-@csrf.exempt
 @limiter.limit("20 per minute")
 def associate_run(product_id):
     source = CompetitorProduct.query.get_or_404(product_id)
@@ -119,7 +118,6 @@ def associate_run(product_id):
 
 
 @bp.route("/associate/<int:product_id>/confirm", methods=["POST"])
-@csrf.exempt
 @limiter.limit("30 per minute")
 def associate_confirm(product_id):
     from app.models.product_association import ProductAssociation
@@ -158,7 +156,6 @@ def associate_confirm(product_id):
 
 
 @bp.route("/associate/<int:product_id>/pret/<int:asociat_id>", methods=["POST"])
-@csrf.exempt
 @limiter.limit("30 per minute")
 def associate_pret(product_id, asociat_id):
     from app.models.product_association import ProductAssociation
@@ -184,7 +181,6 @@ def prompts_list():
 
 
 @bp.route("/prompts/save", methods=["POST"])
-@csrf.exempt
 def prompts_save():
     from app.models.prompt_template import PromptTemplate
     data = request.get_json(silent=True) or {}
@@ -212,7 +208,6 @@ def prompts_save():
 
 
 @bp.route("/prompts/<int:template_id>/delete", methods=["POST"])
-@csrf.exempt
 def prompts_delete(template_id):
     from app.models.prompt_template import PromptTemplate
     t = PromptTemplate.query.get_or_404(template_id)

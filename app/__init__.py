@@ -1,10 +1,20 @@
 from pathlib import Path
+import sys
+import time
 
-from flask import Flask, url_for
+from flask import Flask, abort, g, redirect, request, url_for
 
 from config import Config
 from app.extensions import db
 from app.logging_setup import configure_logging
+from app.utils.auth import (
+    ADMIN_PATH_PREFIXES,
+    MUTATING_METHODS,
+    OPEN_PREFIXES,
+    current_user,
+    is_authenticated,
+    is_admin,
+)
 
 
 def create_app(config_object=Config):
@@ -28,31 +38,53 @@ def create_app(config_object=Config):
     register_context_processors(app)
     register_error_handlers(app)
     register_template_filters(app)
+    register_security_guards(app)
+    register_sql_observability(app)
 
     with app.app_context():
         from app import models  # noqa: F401
-
-        db.create_all()
+        if _is_migration_command():
+            return app
         from app.models.prompt_template import PromptTemplate
         from app.models.matching_rule import MatchingRule
+        from app.models.user import User
+        _ensure_schema_mode()
+        User.seed_admin_from_env()
         PromptTemplate.seed_defaults()
         MatchingRule.seed_defaults()
-        _migrate_add_columns()
         _cleanup_stale_jobs()
 
     return app
 
 
-def _migrate_add_columns():
-    """Adauga coloane noi la tabele existente daca lipsesc (SQLite nu le adauga automat)."""
-    try:
-        with db.engine.connect() as conn:
-            cols = {row[1] for row in conn.execute(db.text("PRAGMA table_info(ai_association_log)"))}
-            if "prompt_name" not in cols:
-                conn.execute(db.text("ALTER TABLE ai_association_log ADD COLUMN prompt_name VARCHAR(100)"))
-                conn.commit()
-    except Exception:
-        pass
+def _is_migration_command():
+    migration_args = {"db", "upgrade", "downgrade", "migrate", "revision", "stamp"}
+    return bool(migration_args.intersection(sys.argv[1:]))
+
+
+def _ensure_schema_mode():
+    """Enforce migration-first schema management."""
+    from sqlalchemy import inspect
+    if Config.ALLOW_RUNTIME_SCHEMA_CHANGES:
+        db.create_all()
+        return
+    inspector = inspect(db.engine)
+    tables = set(inspector.get_table_names())
+    required = {
+        "competitors",
+        "competitor_products",
+        "search_config",
+        "prompt_templates",
+        "matching_rules",
+        "users",
+        "scraping_jobs",
+    }
+    missing = sorted(required - tables)
+    if missing:
+        raise RuntimeError(
+            "Schema DB lipsa/incompleta. Ruleaza migrarile Alembic. Missing: "
+            + ", ".join(missing)
+        )
 
 
 def _cleanup_stale_jobs():
@@ -66,8 +98,9 @@ def _cleanup_stale_jobs():
                 j.status = "error"
                 j.finished_at = datetime.utcnow()
             db.session.commit()
-    except Exception:
-        pass
+    except Exception as exc:
+        from app.utils.logging_helpers import get_named_logger
+        get_named_logger("error").warning("cleanup_stale_jobs failed: %s", exc)
 
 
 def register_template_filters(app):
@@ -95,29 +128,9 @@ def register_template_filters(app):
 
 
 def register_blueprints(app):
-    from app.routes.ai_association import bp as ai_bp
-    from app.routes.cleanup import bp as cleanup_bp
-    from app.routes.competitors import bp as competitors_bp
-    from app.routes.dashboard import bp as dashboard_bp
-    from app.routes.import_export import bp as import_export_bp
-    from app.routes.notifications import bp as notifications_bp
-    from app.routes.products import bp as products_bp
-    from app.routes.search import bp as search_bp
-    from app.routes.search_config import bp as search_config_bp
-    from app.routes.scraping import bp as scraping_bp
-    from app.routes.match_scores import bp as match_scores_bp
+    from app.features import register_features
 
-    app.register_blueprint(competitors_bp, url_prefix="/competitors")
-    app.register_blueprint(cleanup_bp, url_prefix="/cleanup")
-    app.register_blueprint(dashboard_bp)
-    app.register_blueprint(import_export_bp, url_prefix="/io")
-    app.register_blueprint(products_bp, url_prefix="/products")
-    app.register_blueprint(search_bp, url_prefix="/search")
-    app.register_blueprint(search_config_bp, url_prefix="/search-config")
-    app.register_blueprint(ai_bp, url_prefix="/ai")
-    app.register_blueprint(notifications_bp, url_prefix="/notifications")
-    app.register_blueprint(scraping_bp, url_prefix="/scraping")
-    app.register_blueprint(match_scores_bp, url_prefix="/match-scores")
+    register_features(app)
 
 
 def register_error_handlers(app):
@@ -137,6 +150,45 @@ def register_error_handlers(app):
             "<h1>500</h1><p>A aparut o eroare interna.</p>",
             500,
         )
+
+
+def register_security_guards(app):
+    @app.before_request
+    def load_current_user():
+        g.current_user = current_user()
+
+    @app.before_request
+    def enforce_authz():
+        path = request.path or "/"
+        if any(path.startswith(prefix) for prefix in OPEN_PREFIXES):
+            return None
+        if not is_authenticated():
+            return redirect(url_for("auth.login", next=path))
+        if request.method in MUTATING_METHODS and any(path.startswith(prefix) for prefix in ADMIN_PATH_PREFIXES):
+            if not is_admin():
+                abort(403)
+        return None
+
+
+def register_sql_observability(app):
+    from sqlalchemy import event
+    from app.utils.logging_helpers import get_named_logger
+    logger = get_named_logger("app")
+    with app.app_context():
+        engine = db.engine
+
+        @event.listens_for(engine, "before_cursor_execute")
+        def before_cursor_execute(conn, cursor, statement, parameters, context, executemany):
+            conn.info.setdefault("query_start_time", []).append(time.time())
+
+        @event.listens_for(engine, "after_cursor_execute")
+        def after_cursor_execute(conn, cursor, statement, parameters, context, executemany):
+            started = conn.info.get("query_start_time", [])
+            if not started:
+                return
+            total_ms = (time.time() - started.pop(-1)) * 1000
+            if total_ms >= app.config.get("SLOW_QUERY_MS", 250):
+                logger.warning("Slow SQL %.1fms | %s", total_ms, statement[:300])
 
 
 def register_context_processors(app):
@@ -183,10 +235,10 @@ def register_context_processors(app):
             },
             {
                 "number": 6,
-                "title": "Asociere AI",
-                "subtitle": "Potrivire automata produse",
-                "url": url_for("products.list_view"),
-                "endpoints": {"ai_association.associate", "ai_association.config"},
+                "title": "Laborator SKU",
+                "subtitle": "Teste scenarii de matching",
+                "url": url_for("match_scores.scenario_lab"),
+                "endpoints": {"match_scores.scenario_lab", "ai_association.associate", "ai_association.config"},
             },
             {
                 "number": 7,
@@ -204,4 +256,5 @@ def register_context_processors(app):
             "unread_notifications": unread_notifications(),
             "workflow_steps": workflow_steps,
             "sidebar_competitors": sidebar_competitors,
+            "current_user": g.get("current_user"),
         }

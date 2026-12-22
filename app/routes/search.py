@@ -27,7 +27,6 @@ def advanced():
 
 
 @bp.route("/asociaza", methods=["POST"])
-@csrf.exempt
 def asociaza():
     from app.models.product_association import ProductAssociation
     data = request.get_json()

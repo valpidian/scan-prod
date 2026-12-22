@@ -1,0 +1,305 @@
+﻿{% extends "base.html" %}
+{% block title %}Laborator Scenarii SKU | Scan Pret{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center justify-content-between mb-3">
+  <div>
+    <span class="eyebrow">Scoring Engine</span>
+    <h4 class="mb-0">Laborator scenarii SKU / Titlu / Descriere</h4>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('match_scores.review') }}" class="btn btn-soft btn-pill btn-sm">
+      <i class="fas fa-list-check me-1"></i> Review scoruri
+    </a>
+    <a href="{{ url_for('products.list_view') }}" class="btn btn-soft btn-pill btn-sm">
+      <i class="fas fa-arrow-left me-1"></i> Produse
+    </a>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-sm-4">
+    <div class="card text-center py-2">
+      <div class="fs-3 fw-bold text-primary">{{ stats.sources }}</div>
+      <div class="small text-muted">Produse sursa testate</div>
+    </div>
+  </div>
+  <div class="col-sm-4">
+    <div class="card text-center py-2">
+      <div class="fs-3 fw-bold text-success">{{ stats.pairs }}</div>
+      <div class="small text-muted">Perechi generate</div>
+    </div>
+  </div>
+  <div class="col-sm-4">
+    <div class="card text-center py-2">
+      <div class="fs-3 fw-bold text-info">{{ (stats.avg_score * 100) | int }}%</div>
+      <div class="small text-muted">Scor mediu perechi</div>
+    </div>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body">
+    <form method="get" class="row g-3 align-items-end">
+      <div class="col-lg-5">
+        <label class="form-label small fw-bold text-muted">ID produse sursa</label>
+        <input type="text" name="source_ids" class="form-control form-control-sm"
+               value="{{ source_ids | join(',') }}"
+               placeholder="ex: 101, 202, 303">
+        <small class="text-muted">Separare cu virgula sau punct si virgula.</small>
+      </div>
+      <div class="col-lg-2">
+        <label class="form-label small fw-bold text-muted">Scor minim</label>
+        <input type="number" step="0.01" min="0" max="1" name="min_score"
+               class="form-control form-control-sm" value="{{ min_score }}">
+      </div>
+      <div class="col-lg-2">
+        <label class="form-label small fw-bold text-muted">Max / produs</label>
+        <input type="number" min="1" max="100" name="per_source_limit"
+               class="form-control form-control-sm" value="{{ per_source_limit }}">
+      </div>
+      <div class="col-lg-3">
+        <label class="form-label small fw-bold text-muted">Competitori tinta experiment</label>
+        <select name="experiment_competitors" class="form-select form-select-sm" multiple size="4">
+          {% for c in competitors %}
+            <option value="{{ c.internal_code }}" {% if c.internal_code in experiment_competitors %}selected{% endif %}>
+              {{ c.internal_code }}{% if c.display_name %} - {{ c.display_name }}{% endif %}
+            </option>
+          {% endfor %}
+        </select>
+        <small class="text-muted">Ctrl/Cmd + click pentru selectie multipla.</small>
+      </div>
+      <div class="col-12 d-flex gap-2">
+        <button type="submit" class="btn btn-primary btn-pill btn-sm">
+          <i class="fas fa-flask me-1"></i> Ruleaza scenarii
+        </button>
+        <a href="{{ url_for('match_scores.scenario_lab') }}" class="btn btn-soft btn-pill btn-sm">Reset</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-header d-flex align-items-center justify-content-between">
+    <div>
+      <strong>Selectie produse pentru laborator</strong>
+      <small class="text-muted ms-2">Exact fluxul /products -> laborator</small>
+      <span class="badge bg-secondary ms-2">{{ selector_products|length }} afisate</span>
+      <span class="badge bg-light text-dark ms-1">{{ selector_pagination.total }} total filtre</span>
+    </div>
+    <button type="button" class="btn btn-pill btn-sm" id="btn-send-selected"
+            style="background:rgba(20,184,166,0.12);color:#0f766e;border:1px solid rgba(20,184,166,0.3);">
+      <i class="fas fa-flask me-1"></i> Trimite selectia in Laborator
+    </button>
+  </div>
+  <div class="card-body py-2">
+    <form method="get" class="d-flex align-items-center gap-2 flex-wrap">
+      <input type="hidden" name="min_score" value="{{ min_score }}">
+      <input type="hidden" name="per_source_limit" value="{{ per_source_limit }}">
+      {% for c in experiment_competitors %}
+        <input type="hidden" name="experiment_competitors" value="{{ c }}">
+      {% endfor %}
+      <input type="text" class="form-control form-control-sm" name="q" style="max-width:340px;"
+             value="{{ selector_filters.q }}" placeholder="SKU, titlu, brand...">
+      <select name="competitor" class="form-select form-select-sm" style="width:auto;">
+        <option value="">Toti competitorii</option>
+        {% for c in competitors %}
+          <option value="{{ c.internal_code }}" {% if selector_filters.competitor == c.internal_code %}selected{% endif %}>
+            {{ c.internal_code }}{% if c.display_name %} - {{ c.display_name }}{% endif %}
+          </option>
+        {% endfor %}
+      </select>
+      <select name="sort" class="form-select form-select-sm" style="width:auto;">
+        <option value="title" {% if selector_filters.sort == 'title' %}selected{% endif %}>Titlu</option>
+        <option value="sku" {% if selector_filters.sort == 'sku' %}selected{% endif %}>SKU</option>
+        <option value="pret" {% if selector_filters.sort == 'pret' %}selected{% endif %}>Pret</option>
+        <option value="cod_competitor" {% if selector_filters.sort == 'cod_competitor' %}selected{% endif %}>Competitor</option>
+        <option value="score" {% if selector_filters.sort == 'score' %}selected{% endif %}>Scor</option>
+        <option value="id" {% if selector_filters.sort == 'id' %}selected{% endif %}>ID</option>
+      </select>
+      <select name="direction" class="form-select form-select-sm" style="width:auto;">
+        <option value="asc" {% if selector_filters.direction == 'asc' %}selected{% endif %}>Asc</option>
+        <option value="desc" {% if selector_filters.direction == 'desc' %}selected{% endif %}>Desc</option>
+      </select>
+      <select name="per_page" class="form-select form-select-sm" style="width:auto;">
+        {% for n in [50, 100, 200, 400] %}
+          <option value="{{ n }}" {% if selector_per_page == n %}selected{% endif %}>{{ n }}/pagina</option>
+        {% endfor %}
+      </select>
+      <button class="btn btn-primary btn-pill btn-sm" type="submit">Filtreaza</button>
+      <a href="{{ url_for('match_scores.scenario_lab') }}" class="btn btn-soft btn-pill btn-sm">Reset</a>
+    </form>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0" id="selector-table">
+      <thead class="table-light sticky-top">
+        <tr>
+          <th style="width:32px;"><input type="checkbox" class="form-check-input" id="check-all-selector"></th>
+          <th>ID</th>
+          <th>Competitor</th>
+          <th>SKU</th>
+          <th>Titlu</th>
+          <th class="text-end">Pret</th>
+          <th class="text-center">Scor</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in selector_products %}
+        {% set _si = selector_score_map.get(p.id) %}
+        <tr>
+          <td><input type="checkbox" class="form-check-input selector-check" value="{{ p.id }}"></td>
+          <td><a href="{{ url_for('products.detail', product_id=p.id) }}" class="small text-decoration-none fw-semibold">#{{ p.id }}</a></td>
+          <td><small>{{ comp_map.get(p.cod_competitor, p.cod_competitor) }}</small></td>
+          <td><code class="small">{{ p.sku }}</code></td>
+          <td><small>{{ p.title[:70] }}{% if p.title|length > 70 %}...{% endif %}</small></td>
+          <td class="text-end">{% if p.pret %}<strong>{{ '%.2f'|format(p.pret) }} lei</strong>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+          <td class="text-center">
+            {% if _si %}
+              <span class="badge score-pending">{{ "%.0f"|format(_si.score * 100) }}%</span>
+            {% else %}
+              <span class="text-muted">—</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card-footer d-flex justify-content-center">
+    <nav>
+      <ul class="pagination pagination-sm mb-0">
+        {% if selector_pagination.has_prev %}
+          <li class="page-item">
+            <a class="page-link" href="?page={{ selector_pagination.prev_num }}&per_page={{ selector_per_page }}&q={{ selector_filters.q }}&competitor={{ selector_filters.competitor }}&sort={{ selector_filters.sort }}&direction={{ selector_filters.direction }}&min_score={{ min_score }}&per_source_limit={{ per_source_limit }}{% for c in experiment_competitors %}&experiment_competitors={{ c }}{% endfor %}">«</a>
+          </li>
+        {% endif %}
+        {% for p in selector_pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+          {% if p %}
+            <li class="page-item {% if p == selector_pagination.page %}active{% endif %}">
+              <a class="page-link" href="?page={{ p }}&per_page={{ selector_per_page }}&q={{ selector_filters.q }}&competitor={{ selector_filters.competitor }}&sort={{ selector_filters.sort }}&direction={{ selector_filters.direction }}&min_score={{ min_score }}&per_source_limit={{ per_source_limit }}{% for c in experiment_competitors %}&experiment_competitors={{ c }}{% endfor %}">{{ p }}</a>
+            </li>
+          {% else %}
+            <li class="page-item disabled"><span class="page-link">…</span></li>
+          {% endif %}
+        {% endfor %}
+        {% if selector_pagination.has_next %}
+          <li class="page-item">
+            <a class="page-link" href="?page={{ selector_pagination.next_num }}&per_page={{ selector_per_page }}&q={{ selector_filters.q }}&competitor={{ selector_filters.competitor }}&sort={{ selector_filters.sort }}&direction={{ selector_filters.direction }}&min_score={{ min_score }}&per_source_limit={{ per_source_limit }}{% for c in experiment_competitors %}&experiment_competitors={{ c }}{% endfor %}">»</a>
+          </li>
+        {% endif %}
+      </ul>
+    </nav>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <strong>{{ rows|length }} rezultate</strong>
+    <small class="text-muted">Sortate descrescator dupa scor</small>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0">
+      <thead class="table-light sticky-top">
+        <tr>
+          <th>Produs sursa</th>
+          <th>Candidat</th>
+          <th class="text-center" style="width:90px;">Scor</th>
+          <th>Reguli aplicate</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        {% set src = row.source %}
+        {% set cnd = row.candidate %}
+        {% set score_pct = (row.score * 100) | int %}
+        {% set score_cls = 'success' if score_pct >= 85 else ('warning' if score_pct >= 60 else 'secondary') %}
+        <tr>
+          <td>
+            <div class="fw-semibold small">{{ src.title[:65] }}{% if src.title|length > 65 %}...{% endif %}</div>
+            <div class="text-muted" style="font-size:.72rem;">
+              <a href="{{ url_for('products.detail', product_id=src.id) }}" class="text-decoration-none">#{{ src.id }}</a>
+              <code class="ms-1">{{ src.sku }}</code>
+              <span class="ms-1">{{ comp_map.get(src.cod_competitor, src.cod_competitor) }}</span>
+            </div>
+          </td>
+          <td>
+            <div class="fw-semibold small">{{ cnd.title[:65] }}{% if cnd.title|length > 65 %}...{% endif %}</div>
+            <div class="text-muted" style="font-size:.72rem;">
+              <a href="{{ url_for('products.detail', product_id=cnd.id) }}" class="text-decoration-none">#{{ cnd.id }}</a>
+              <code class="ms-1">{{ cnd.sku }}</code>
+              <span class="ms-1">{{ comp_map.get(cnd.cod_competitor, cnd.cod_competitor) }}</span>
+              {% if cnd.pret %} · <strong>{{ '%.2f'|format(cnd.pret) }} lei</strong>{% endif %}
+            </div>
+          </td>
+          <td class="text-center">
+            <span class="badge bg-{{ score_cls }} fs-6">{{ score_pct }}%</span>
+          </td>
+          <td>
+            {% for label, val in row.breakdown.items() %}
+              <span class="badge rounded-pill me-1 mb-1"
+                    style="background:rgba(47,128,237,0.10);color:#1d4ed8;font-size:.68rem;"
+                    title="{{ '%.0f'|format(val * 100) }}%">
+                {{ label }}
+              </span>
+            {% endfor %}
+            {% if not row.breakdown %}
+              <span class="text-muted small">Nicio regula activa</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="4" class="text-center text-muted py-4">
+            Introdu unul sau mai multe ID-uri si apasa <strong>Ruleaza scenarii</strong>.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+<script>
+const selectorIds = new Set({{ source_ids | tojson }});
+
+function syncSelectorChecks() {
+  document.querySelectorAll('.selector-check').forEach(cb => {
+    const id = parseInt(cb.value, 10);
+    cb.checked = selectorIds.has(id);
+  });
+}
+
+document.getElementById('check-all-selector')?.addEventListener('change', function() {
+  document.querySelectorAll('.selector-check').forEach(cb => {
+    const id = parseInt(cb.value, 10);
+    if (this.checked) selectorIds.add(id);
+    else selectorIds.delete(id);
+    cb.checked = this.checked;
+  });
+});
+
+document.querySelectorAll('.selector-check').forEach(cb => {
+  cb.addEventListener('change', function() {
+    const id = parseInt(this.value, 10);
+    if (this.checked) selectorIds.add(id);
+    else selectorIds.delete(id);
+  });
+});
+
+document.getElementById('btn-send-selected')?.addEventListener('click', function() {
+  if (!selectorIds.size) return;
+  const params = new URLSearchParams(window.location.search);
+  params.set('source_ids', [...selectorIds].join(','));
+  const experimentSelect = document.querySelector('select[name="experiment_competitors"]');
+  params.delete('experiment_competitors');
+  if (experimentSelect) {
+    [...experimentSelect.selectedOptions].forEach(opt => {
+      if (opt.value) params.append('experiment_competitors', opt.value);
+    });
+  }
+  params.set('page', '1');
+  window.location.href = `${window.location.pathname}?${params.toString()}`;
+});
+
+syncSelectorChecks();
+</script>
+{% endblock %}

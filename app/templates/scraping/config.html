@@ -7,7 +7,7 @@
     <i class="fas fa-arrow-left"></i>
   </a>
   <h4 class="mb-0">
-    <i class="fas fa-spider me-2"></i>Scraping —
+    <i class="fas fa-spider me-2"></i>Scraping &mdash;
     <code>{{ competitor.internal_code }}</code>
     <small class="text-muted fw-normal ms-1">{{ competitor.display_name }}</small>
   </h4>
@@ -54,14 +54,19 @@
     </button>
   </li>
   <li class="nav-item">
+    <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-category-crawl" type="button">
+      <i class="fas fa-project-diagram me-1"></i>3. Crawl Categorie
+    </button>
+  </li>
+  <li class="nav-item">
     <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-selectors" type="button">
-      <i class="fas fa-code me-1"></i>3. Selectori CSS
+      <i class="fas fa-code me-1"></i>4. Selectori CSS
       {% if config and config.sel_title %}<i class="fas fa-check-circle text-success ms-1" style="font-size:.75rem;"></i>{% endif %}
     </button>
   </li>
   <li class="nav-item">
     <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-run" type="button">
-      <i class="fas fa-play me-1"></i>4. Scraping
+      <i class="fas fa-play me-1"></i>5. Scraping
       {% if job and job.status == 'running' %}
         <span class="badge bg-success ms-1 blink-badge">LIVE</span>
       {% endif %}
@@ -105,10 +110,72 @@
     {% if stats.total > 0 %}
     <div class="alert alert-success mt-3 mb-0 py-2 small">
       <i class="fas fa-check-circle me-2"></i>
-      <strong>{{ stats.total }}</strong> URL-uri in baza de date —
+      <strong>{{ stats.total }}</strong> URL-uri in baza de date &mdash;
       <a href="#tab-urls" onclick="switchTab('tab-urls')" class="fw-bold">Vezi tabelul URL-uri →</a>
     </div>
     {% endif %}
+  </div>
+
+  <div class="tab-pane fade" id="tab-category-crawl">
+    <ul class="nav nav-pills mb-3" id="categorySubTabs" role="tablist">
+      <li class="nav-item" role="presentation">
+        <button class="nav-link active" data-bs-toggle="pill" data-bs-target="#category-sub-crawl" type="button">URL Categorie Start</button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link" data-bs-toggle="pill" data-bs-target="#category-sub-diagnostic" type="button">Diagnostic URL produs (metadata)</button>
+      </li>
+    </ul>
+    <div class="tab-content">
+      <div class="tab-pane fade show active" id="category-sub-crawl">
+        <p class="text-muted small mb-3">Parcurgere in 2 faze: extragere masiva linkuri -> deduplicare -> validare metadata produs pe fiecare link.</p>
+        <div class="row g-3 align-items-end" style="max-width:980px;">
+          <div class="col-md-5">
+            <label class="form-label fw-semibold">URL Categorie Start</label>
+            <input type="text" id="category-start-url" class="form-control" placeholder="https://competitor.ro/categorie/...">
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Max pagini crawl</label>
+            <input type="number" id="category-max-pages" class="form-control" min="10" max="1000" value="120">
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Max linkuri</label>
+            <input type="number" id="category-max-links" class="form-control" min="200" max="50000" value="5000">
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Filtru URL produs (regex)</label>
+            <input type="text" id="category-url-filter" class="form-control" placeholder="ex: /produs/|/p/">
+          </div>
+          <div class="col-md-1">
+            <div class="d-flex gap-2">
+              <button type="button" class="btn btn-primary btn-pill" id="btn-category-discover" onclick="discoverFromCategory(false)">
+                <i class="fas fa-search me-1"></i>Cauta
+              </button>
+              {% if stats.total > 0 %}
+              <button type="button" class="btn btn-outline-warning btn-pill" onclick="discoverFromCategory(true)" title="Inlocuieste URL-urile curente">
+                <i class="fas fa-sync"></i>
+              </button>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+        <div id="category-discover-progress" class="mt-3 d-none"></div>
+        <div id="category-discover-result" class="mt-2"></div>
+      </div>
+      <div class="tab-pane fade" id="category-sub-diagnostic">
+        <div class="row g-2 align-items-end" style="max-width:980px;">
+          <div class="col-md-9">
+            <label class="form-label fw-semibold">Diagnostic URL produs (metadata)</label>
+            <input type="text" id="category-diagnostic-url" class="form-control" placeholder="https://competitor.ro/produs/...">
+          </div>
+          <div class="col-md-3">
+            <button type="button" class="btn btn-soft btn-pill w-100" id="btn-category-diagnose" onclick="diagnoseCategoryProductUrl()">
+              <i class="fas fa-stethoscope me-1"></i>Diagnostic
+            </button>
+          </div>
+        </div>
+        <div id="category-diagnostic-result" class="mt-2"></div>
+      </div>
+    </div>
   </div>
 
   {# ── TAB 2: URL-URI ──────────────────────────────────────────────────── #}
@@ -124,11 +191,32 @@
             <option value="scraped">Scraped ({{ stats.scraped }})</option>
             <option value="error">Erori ({{ stats.error }})</option>
           </select>
+          <select id="filter-page-size" class="form-select form-select-sm" style="width:110px;" onchange="loadUrls(1)" title="Numar URL-uri per incarcare">
+            <option value="50">50</option>
+            <option value="100">100</option>
+            <option value="200">200</option>
+            <option value="400">400</option>
+            <option value="all">Toate</option>
+          </select>
           <button type="button" class="btn btn-outline-warning btn-sm btn-pill"
                   onclick="cleanMediaUrls(this)"
                   title="Sterge URL-urile de imagini/PDF/media ramase din import">
             <i class="fas fa-broom me-1"></i>Curata media
           </button>
+          <button type="button" class="btn btn-outline-secondary btn-sm btn-pill"
+                  id="btn-select-all-urls"
+                  onclick="toggleSelectAllUrls(this)"
+                  title="Selecteaza sau deselecteaza toate URL-urile afisate">
+            <i class="fas fa-check-square me-1"></i>Selecteaza toate
+          </button>
+          <button type="button" class="btn btn-outline-danger btn-sm btn-pill"
+                  id="btn-delete-selected-urls"
+                  onclick="deleteSelectedUrls(this)"
+                  disabled
+                  title="Sterge URL-urile selectate">
+            <i class="fas fa-trash-alt me-1"></i>Sterge selectia
+          </button>
+          <span id="selected-urls-count" class="small text-muted">0 selectate</span>
         </div>
         <button type="button" class="btn btn-soft btn-sm btn-pill" onclick="loadUrls(urlsCurrentPage)">
           <i class="fas fa-sync"></i>
@@ -137,6 +225,9 @@
       <table class="table table-sm table-hover mb-0">
         <thead class="table-light">
           <tr>
+            <th style="width:36px;">
+              <input type="checkbox" class="form-check-input" id="urls-select-all" title="Selecteaza toate URL-urile de pe pagina">
+            </th>
             <th style="width:40px;">#</th>
             <th>URL produs</th>
             <th style="width:90px;">Status</th>
@@ -145,7 +236,7 @@
           </tr>
         </thead>
         <tbody id="urls-tbody">
-          <tr><td colspan="5" class="text-center text-muted py-3"><span class="spinner-border spinner-border-sm"></span></td></tr>
+          <tr><td colspan="6" class="text-center text-muted py-3"><span class="spinner-border spinner-border-sm"></span></td></tr>
         </tbody>
       </table>
       <div id="urls-pagination" class="d-flex justify-content-between align-items-center pt-2 border-top small text-muted mt-1"></div>
@@ -231,7 +322,7 @@
                   action="{{ url_for('scraping.save_config', code=competitor.internal_code) }}"
                   onsubmit="syncSelectorsToAntiblock()">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              {# Copii ascunse ale selectorilor — sincronizate din Tab 3 la submit #}
+              {# Copii ascunse ale selectorilor &mdash; sincronizate din Tab 3 la submit #}
               <input type="hidden" name="sel_sku"       id="ab-sel_sku"       value="{{ config.sel_sku or '' if config else '' }}">
               <input type="hidden" name="sel_title"     id="ab-sel_title"     value="{{ config.sel_title or '' if config else '' }}">
               <input type="hidden" name="sel_pret"      id="ab-sel_pret"      value="{{ config.sel_pret or '' if config else '' }}">
@@ -301,7 +392,7 @@
                         <label class="form-check-label small" for="chk-block-res">
                           Blocheaza imagini / CSS / JS
                           <span class="text-muted d-block" style="font-size:.68rem;">
-                            Trimite header Accept: text/html — reduce erorile 404 de media
+                            Trimite header Accept: text/html &mdash; reduce erorile 404 de media
                             si optimizeaza traficul de retea.
                           </span>
                         </label>
@@ -430,7 +521,7 @@
                 </button>
                 <p class="text-muted small mt-2 mb-0">
                   <i class="fas fa-info-circle me-1"></i>
-                  Oprirea este graduala — URL-ul curent se finalizeaza inainte de stop.
+                  Oprirea este graduala &mdash; URL-ul curent se finalizeaza inainte de stop.
                 </p>
               </div>
 
@@ -562,6 +653,12 @@
 const CODE = "{{ competitor.internal_code }}";
 let urlsCurrentPage = 1;
 let urlsLoaded = false;
+let selectedUrlIds = new Set();
+let urlsHasMore = false;
+let urlsLoading = false;
+let urlsObserver = null;
+let urlsPerPage = 50;
+let _categoryProgressTimer = null;
 let jobHistoryLoaded = false;
 let _eventSource = null;
 let _pollInterval = null;
@@ -630,21 +727,204 @@ function analyzeSitemap(replace) {
   });
 }
 
+function discoverFromCategory(replace) {
+  const categoryUrl = document.getElementById('category-start-url')?.value.trim() || '';
+  const urlFilter = document.getElementById('category-url-filter')?.value.trim() || '';
+  const maxPages = Number(document.getElementById('category-max-pages')?.value || 120);
+  const maxLinks = Number(document.getElementById('category-max-links')?.value || 5000);
+  if (!categoryUrl) { alert('Introdu URL-ul de categorie.'); return; }
+
+  const btn = document.getElementById('btn-category-discover');
+  const resultDiv = document.getElementById('category-discover-result');
+  const progressDiv = document.getElementById('category-discover-progress');
+  const old = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Se cauta...';
+  resultDiv.innerHTML = '';
+  progressDiv.classList.remove('d-none');
+  progressDiv.innerHTML = '<div class="alert alert-info py-2 small mb-0">Pornire proces crawl...</div>';
+  startCategoryProgressPolling();
+
+  fetch(`/scraping/${CODE}/discover-category`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      category_url: categoryUrl,
+      url_filter: urlFilter,
+      max_pages: maxPages,
+      max_links: maxLinks,
+      replace: !!replace
+    })
+  })
+  .then(r => r.json())
+  .then(data => {
+    stopCategoryProgressPolling();
+    btn.disabled = false;
+    btn.innerHTML = old;
+    if (data.error) {
+      resultDiv.innerHTML = `<div class="alert alert-danger py-2 small mb-0">${data.error}</div>`;
+      return;
+    }
+    const errs = (data.errors || []).slice(0, 5);
+    resultDiv.innerHTML = `
+      <div class="alert alert-success py-2 small mb-2">
+        <strong>${data.total_found}</strong> URL-uri produs identificate,
+        <strong>${data.added}</strong> adaugate, ${data.existing} deja existente.<br>
+        Pagini parcurse: ${data.visited_pages}, linkuri extrase: ${data.all_links_count}, linkuri verificate metadata: ${data.checked_links}.
+      </div>
+      ${errs.length ? `<div class="alert alert-warning py-2 small mb-0"><strong>Atentie:</strong><br>${errs.map(e => `• ${e}`).join('<br>')}</div>` : ''}
+    `;
+    // Daca tab-ul URL-uri a fost randat initial in modul "fara URL-uri",
+    // nu exista tbody/paginare in DOM si avem nevoie de reload complet.
+    if (!document.getElementById('urls-tbody')) {
+      setTimeout(() => location.reload(), 700);
+      return;
+    }
+    urlsLoaded = true;
+    switchTab('tab-urls');
+    loadUrls(1);
+  })
+  .catch(e => {
+    stopCategoryProgressPolling();
+    btn.disabled = false;
+    btn.innerHTML = old;
+    resultDiv.innerHTML = `<div class="alert alert-danger py-2 small mb-0">Eroare retea: ${e}</div>`;
+  });
+}
+
+function renderCategoryProgress(state) {
+  const progressDiv = document.getElementById('category-discover-progress');
+  if (!progressDiv) return;
+  const phaseMap = {
+    start: 'Pornire',
+    collect_links: 'Faza 1/2: Extragere linkuri',
+    validate_metadata: 'Faza 2/2: Validare metadata',
+    done: 'Finalizat',
+    idle: 'Idle',
+  };
+  const phase = phaseMap[state.phase] || (state.phase || 'In lucru');
+  progressDiv.innerHTML = `
+    <div class="alert alert-info py-2 small mb-0">
+      <strong>${phase}</strong><br>
+      Categorii/Pagini parcurse: <strong>${state.visited_pages || 0}</strong> |
+      In coada: <strong>${state.queued_pages || 0}</strong> |
+      Linkuri descoperite: <strong>${state.all_links_count || 0}</strong> |
+      Linkuri verificate metadata: <strong>${state.checked_links || 0}</strong> |
+      Produse recunoscute: <strong>${state.product_hits || 0}</strong>
+    </div>
+  `;
+}
+
+function startCategoryProgressPolling() {
+  stopCategoryProgressPolling();
+  _categoryProgressTimer = setInterval(() => {
+    fetch(`/scraping/${CODE}/discover-category-progress`)
+      .then(r => r.json())
+      .then(state => {
+        renderCategoryProgress(state || {});
+      })
+      .catch(() => {});
+  }, 1200);
+}
+
+function stopCategoryProgressPolling() {
+  if (_categoryProgressTimer) {
+    clearInterval(_categoryProgressTimer);
+    _categoryProgressTimer = null;
+  }
+  fetch(`/scraping/${CODE}/discover-category-progress`)
+    .then(r => r.json())
+    .then(state => {
+      renderCategoryProgress(state || {});
+    })
+    .catch(() => {});
+}
+
+function diagnoseCategoryProductUrl() {
+  const url = document.getElementById('category-diagnostic-url')?.value.trim() || '';
+  if (!url) { alert('Introdu URL-ul pentru diagnostic.'); return; }
+  const btn = document.getElementById('btn-category-diagnose');
+  const resultDiv = document.getElementById('category-diagnostic-result');
+  const old = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Analizez...';
+
+  fetch(`/scraping/${CODE}/diagnose-product-url`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url })
+  })
+  .then(r => r.json())
+  .then(data => {
+    btn.disabled = false;
+    btn.innerHTML = old;
+    if (data.error || data.ok === false) {
+      resultDiv.innerHTML = `<div class="alert alert-danger py-2 small mb-0">${data.error || 'Diagnostic esuat'}</div>`;
+      return;
+    }
+    const s = data.signals || {};
+    const rows = [
+      ['og:type', s.og_type || '&mdash;'],
+      ['product:price:amount', s.product_price_amount || '&mdash;'],
+      ['product:retailer_item_id', s.product_retailer_item_id || '&mdash;'],
+      ['product:item_id', s.product_item_id || '&mdash;'],
+      ['product:brand', s.product_brand || '&mdash;'],
+      ['meta[name=sku]', s.meta_sku || '&mdash;'],
+      ['JSON-LD sku', s.structured_sku || '&mdash;'],
+      ['JSON-LD title', s.structured_title || '&mdash;'],
+    ];
+    resultDiv.innerHTML = `
+      <div class="alert ${data.is_product ? 'alert-success' : 'alert-warning'} py-2 small mb-2">
+        Verdict: <strong>${data.is_product ? 'PAGINA PRODUS' : 'NU pare pagina produs'}</strong>
+        ${data.duration_ms ? `(${data.duration_ms} ms)` : ''}
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>Semnal</th><th>Valoare</th></tr></thead>
+          <tbody>
+            ${rows.map(r => `<tr><td class="small"><code>${r[0]}</code></td><td class="small">${String(r[1]).replace(/</g,'&lt;').replace(/>/g,'&gt;')}</td></tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  })
+  .catch(e => {
+    btn.disabled = false;
+    btn.innerHTML = old;
+    resultDiv.innerHTML = `<div class="alert alert-danger py-2 small mb-0">Eroare retea: ${e}</div>`;
+  });
+}
+
 // ── TABEL URL-URI ──────────────────────────────────────────────────────────
 function loadUrls(page) {
   urlsCurrentPage = page;
+  urlsHasMore = true;
+  urlsLoading = false;
+  if (urlsObserver) {
+    urlsObserver.disconnect();
+    urlsObserver = null;
+  }
   const status = document.getElementById('filter-status')?.value || '';
+  const perPage = document.getElementById('filter-page-size')?.value || '50';
+  urlsPerPage = perPage === 'all' ? 100000 : Number(perPage || 50);
   const tbody = document.getElementById('urls-tbody');
+  const pag = document.getElementById('urls-pagination');
   if (!tbody) return;
+  selectedUrlIds.clear();
+  updateSelectedUrlsUi();
 
-  tbody.innerHTML = '<tr><td colspan="5" class="text-center py-2"><span class="spinner-border spinner-border-sm"></span></td></tr>';
+  tbody.innerHTML = '<tr><td colspan="6" class="text-center py-2"><span class="spinner-border spinner-border-sm"></span></td></tr>';
+  if (pag) pag.innerHTML = '';
 
-  fetch(`/scraping/${CODE}/urls?page=${page}&status=${status}`)
+  fetch(`/scraping/${CODE}/urls?page=1&status=${status}&per_page=${encodeURIComponent(perPage)}`)
   .then(r => r.json())
   .then(data => {
+    urlsCurrentPage = data.page || 1;
+    urlsHasMore = urlsCurrentPage < (data.pages || 1);
     if (!data.items.length) {
-      tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-3">Niciun URL.</td></tr>';
-      document.getElementById('urls-pagination').innerHTML = '';
+      tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">Niciun URL.</td></tr>';
+      if (pag) pag.innerHTML = '';
+      bindUrlSelectionHandlers();
       return;
     }
     const badge = {
@@ -654,7 +934,10 @@ function loadUrls(page) {
     };
     tbody.innerHTML = data.items.map((u, i) => `
       <tr>
-        <td class="text-muted small">${(page-1)*50+i+1}</td>
+        <td class="text-center">
+          <input type="checkbox" class="form-check-input url-row-checkbox" data-url-id="${u.id}">
+        </td>
+        <td class="text-muted small">${(urlsCurrentPage-1)*urlsPerPage+i+1}</td>
         <td>
           <div class="d-flex align-items-center gap-1">
             <a href="${u.url}" target="_blank" class="small text-truncate" style="max-width:340px;" title="${u.url}">${u.url}</a>
@@ -670,22 +953,207 @@ function loadUrls(page) {
         <td class="small">
           ${u.product_title
             ? `<span class="text-success">${u.product_title.substring(0,45)}</span><br><code class="text-muted" style="font-size:.68rem;">${u.product_sku||''}</code>`
-            : '<span class="text-muted">—</span>'}
+            : '<span class="text-muted">&mdash;</span>'}
         </td>
-        <td class="small text-muted">${u.scraped_at ? u.scraped_at.substring(0,16).replace('T',' ') : '—'}</td>
+        <td class="small text-muted">${u.scraped_at ? u.scraped_at.substring(0,16).replace('T',' ') : '&mdash;'}</td>
       </tr>`).join('');
 
-    const pag = document.getElementById('urls-pagination');
-    const start = (page-1)*50+1, end = Math.min(page*50, data.total);
-    let h = `<span>${start}–${end} din ${data.total}</span><div class="d-flex gap-1 flex-wrap">`;
-    for (let p = 1; p <= data.pages; p++) {
-      if (data.pages > 8 && Math.abs(p-page) > 2 && p !== 1 && p !== data.pages) {
-        if (p === 2 || p === data.pages-1) h += '<span class="px-1">…</span>';
-        continue;
-      }
-      h += `<button class="btn btn-sm ${p===page?'btn-primary':'btn-outline-secondary'} btn-pill px-2 py-0" onclick="loadUrls(${p})">${p}</button>`;
+    const end = Math.min(urlsCurrentPage * urlsPerPage, data.total);
+    if (pag) {
+      pag.innerHTML = `
+        <div class="d-flex justify-content-between w-100">
+          <span id="urls-count-label">1-${end} din ${data.total}</span>
+          <span id="urls-load-state" class="text-muted">${urlsHasMore ? 'Deruleaza pentru mai multe' : 'Toate URL-urile sunt afisate'}</span>
+        </div>
+        <div id="urls-scroll-sentinel" style="height:1px;"></div>
+      `;
     }
-    pag.innerHTML = h + '</div>';
+    bindUrlSelectionHandlers();
+    setupUrlsInfiniteScroll();
+  });
+}
+
+function setupUrlsInfiniteScroll() {
+  const sentinel = document.getElementById('urls-scroll-sentinel');
+  if (!sentinel) return;
+  if (urlsObserver) urlsObserver.disconnect();
+  urlsObserver = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting && urlsHasMore && !urlsLoading) {
+        loadMoreUrls();
+      }
+    });
+  }, { root: null, rootMargin: '300px 0px', threshold: 0 });
+  urlsObserver.observe(sentinel);
+}
+
+function loadMoreUrls() {
+  if (!urlsHasMore || urlsLoading) return;
+  urlsLoading = true;
+  const status = document.getElementById('filter-status')?.value || '';
+  const perPage = document.getElementById('filter-page-size')?.value || '50';
+  urlsPerPage = perPage === 'all' ? 100000 : Number(perPage || 50);
+  const nextPage = urlsCurrentPage + 1;
+  const stateLabel = document.getElementById('urls-load-state');
+  if (stateLabel) stateLabel.textContent = 'Se incarca...';
+
+  fetch(`/scraping/${CODE}/urls?page=${nextPage}&status=${status}&per_page=${encodeURIComponent(perPage)}`)
+  .then(r => r.json())
+  .then(data => {
+    urlsCurrentPage = data.page || nextPage;
+    urlsHasMore = urlsCurrentPage < (data.pages || 1);
+
+    const tbody = document.getElementById('urls-tbody');
+    if (!tbody || !data.items?.length) {
+      if (stateLabel) stateLabel.textContent = 'Toate URL-urile sunt afisate';
+      return;
+    }
+
+    const badge = {
+      pending: '<span class="badge bg-warning text-dark">pending</span>',
+      scraped: '<span class="badge bg-success">scraped</span>',
+      error:   '<span class="badge bg-danger">error</span>',
+    };
+    const startIndex = (urlsCurrentPage - 1) * urlsPerPage;
+    const html = data.items.map((u, i) => `
+      <tr>
+        <td class="text-center">
+          <input type="checkbox" class="form-check-input url-row-checkbox" data-url-id="${u.id}">
+        </td>
+        <td class="text-muted small">${startIndex+i+1}</td>
+        <td>
+          <div class="d-flex align-items-center gap-1">
+            <a href="${u.url}" target="_blank" class="small text-truncate" style="max-width:340px;" title="${u.url}">${u.url}</a>
+            <button type="button" class="btn btn-outline-secondary btn-sm btn-pill flex-shrink-0 copy-btn"
+                    style="padding:1px 6px;font-size:.7rem;"
+                    data-url="${u.url}" onclick="copyUrl(this)" title="Copiaza URL">
+              <i class="fas fa-copy"></i>
+            </button>
+          </div>
+          ${u.error_msg ? `<small class="text-danger">${u.error_msg}</small>` : ''}
+        </td>
+        <td>${badge[u.status] || u.status}</td>
+        <td class="small">
+          ${u.product_title
+            ? `<span class="text-success">${u.product_title.substring(0,45)}</span><br><code class="text-muted" style="font-size:.68rem;">${u.product_sku||''}</code>`
+            : '<span class="text-muted">&mdash;</span>'}
+        </td>
+        <td class="small text-muted">${u.scraped_at ? u.scraped_at.substring(0,16).replace('T',' ') : '&mdash;'}</td>
+      </tr>`).join('');
+
+    tbody.insertAdjacentHTML('beforeend', html);
+    bindUrlSelectionHandlers();
+
+    const countLabel = document.getElementById('urls-count-label');
+    const end = Math.min(urlsCurrentPage * urlsPerPage, data.total);
+    if (countLabel) countLabel.textContent = `1-${end} din ${data.total}`;
+    if (stateLabel) stateLabel.textContent = urlsHasMore ? 'Deruleaza pentru mai multe' : 'Toate URL-urile sunt afisate';
+  })
+  .finally(() => {
+    urlsLoading = false;
+  });
+}
+
+function bindUrlSelectionHandlers() {
+  const selectAll = document.getElementById('urls-select-all');
+  const rowBoxes = Array.from(document.querySelectorAll('.url-row-checkbox'));
+
+  if (selectAll) {
+    selectAll.checked = rowBoxes.length > 0 && rowBoxes.every(cb => cb.checked);
+    selectAll.indeterminate = rowBoxes.some(cb => cb.checked) && !rowBoxes.every(cb => cb.checked);
+    selectAll.onchange = () => {
+      rowBoxes.forEach(cb => {
+        cb.checked = selectAll.checked;
+        const id = Number(cb.dataset.urlId);
+        if (cb.checked) selectedUrlIds.add(id);
+        else selectedUrlIds.delete(id);
+      });
+      updateSelectedUrlsUi();
+    };
+  }
+
+  rowBoxes.forEach(cb => {
+    cb.onchange = () => {
+      const id = Number(cb.dataset.urlId);
+      if (cb.checked) selectedUrlIds.add(id);
+      else selectedUrlIds.delete(id);
+      if (selectAll) {
+        selectAll.checked = rowBoxes.length > 0 && rowBoxes.every(x => x.checked);
+        selectAll.indeterminate = rowBoxes.some(x => x.checked) && !rowBoxes.every(x => x.checked);
+      }
+      updateSelectedUrlsUi();
+    };
+  });
+}
+
+function updateSelectedUrlsUi() {
+  const count = selectedUrlIds.size;
+  const btn = document.getElementById('btn-delete-selected-urls');
+  const btnSelectAll = document.getElementById('btn-select-all-urls');
+  const label = document.getElementById('selected-urls-count');
+  const rowBoxes = Array.from(document.querySelectorAll('.url-row-checkbox'));
+  const allChecked = rowBoxes.length > 0 && rowBoxes.every(cb => cb.checked);
+  if (btn) btn.disabled = count === 0;
+  if (btnSelectAll) {
+    btnSelectAll.innerHTML = allChecked
+      ? '<i class="fas fa-minus-square me-1"></i>Deselecteaza toate'
+      : '<i class="fas fa-check-square me-1"></i>Selecteaza toate';
+  }
+  if (label) label.textContent = `${count} selectate`;
+}
+
+function toggleSelectAllUrls() {
+  const rowBoxes = Array.from(document.querySelectorAll('.url-row-checkbox'));
+  if (!rowBoxes.length) return;
+  const shouldSelectAll = !rowBoxes.every(cb => cb.checked);
+
+  rowBoxes.forEach(cb => {
+    cb.checked = shouldSelectAll;
+    const id = Number(cb.dataset.urlId);
+    if (shouldSelectAll) selectedUrlIds.add(id);
+    else selectedUrlIds.delete(id);
+  });
+
+  const selectAll = document.getElementById('urls-select-all');
+  if (selectAll) {
+    selectAll.checked = shouldSelectAll;
+    selectAll.indeterminate = false;
+  }
+  updateSelectedUrlsUi();
+}
+
+function deleteSelectedUrls(btn) {
+  const ids = Array.from(selectedUrlIds);
+  if (!ids.length) return;
+  if (!confirm(`Stergi ${ids.length} URL-uri selectate?`)) return;
+
+  const original = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Se sterge...';
+
+  fetch(`/scraping/${CODE}/urls/delete-selected`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids })
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (!data.ok) throw new Error(data.error || 'Eroare la stergere.');
+    selectedUrlIds.clear();
+    updateSelectedUrlsUi();
+    btn.innerHTML = `<i class="fas fa-check me-1"></i>${data.deleted || 0} sterse`;
+    btn.classList.replace('btn-outline-danger', 'btn-success');
+    setTimeout(() => {
+      btn.innerHTML = original;
+      btn.classList.replace('btn-success', 'btn-outline-danger');
+      loadUrls(urlsCurrentPage);
+    }, 1200);
+  })
+  .catch(e => {
+    btn.disabled = false;
+    btn.innerHTML = original;
+    alert(`Eroare: ${e.message || e}`);
+    updateSelectedUrlsUi();
   });
 }
 
@@ -757,17 +1225,17 @@ function discoverSelectors() {
     const dbg = data.debug || {};
     const redirectRows = (dbg.redirects || []).map(h => `
       <tr>
-        <td>${h.status_code ?? '—'}</td>
-        <td><code>${h.url || '—'}</code></td>
-        <td><code>${h.location || '—'}</code></td>
+        <td>${h.status_code ?? '&mdash;'}</td>
+        <td><code>${h.url || '&mdash;'}</code></td>
+        <td><code>${h.location || '&mdash;'}</code></td>
       </tr>`).join('');
     const debugBox = `
       <div class="alert alert-secondary py-2 small mb-3">
         <div class="fw-semibold mb-1">Debug server</div>
         <div><strong>Cerut:</strong> <code>${dbg.requested_url || url}</code></div>
-        <div><strong>Final:</strong> <code>${dbg.final_url || '—'}</code></div>
-        <div><strong>Status:</strong> <code>${dbg.status_code ?? '—'}</code></div>
-        <div><strong>Content-Type:</strong> <code>${dbg.content_type || '—'}</code></div>
+        <div><strong>Final:</strong> <code>${dbg.final_url || '&mdash;'}</code></div>
+        <div><strong>Status:</strong> <code>${dbg.status_code ?? '&mdash;'}</code></div>
+        <div><strong>Content-Type:</strong> <code>${dbg.content_type || '&mdash;'}</code></div>
         ${redirectRows ? `
           <div class="mt-2"><strong>Redirect-uri:</strong></div>
           <div class="table-responsive">
@@ -785,11 +1253,11 @@ function discoverSelectors() {
                 <tbody>
                   ${(dbg.meta_tags || []).map(m => `
                     <tr>
-                      <td><code>${escHtml(m.property || 'â€”')}</code></td>
-                      <td><code>${escHtml(m.name || 'â€”')}</code></td>
-                      <td><small>${escHtml(m.content || 'â€”')}</small></td>
-                      <td><code>${escHtml(m.charset || 'â€”')}</code></td>
-                      <td><code>${escHtml(m['http-equiv'] || 'â€”')}</code></td>
+                      <td><code>${escHtml(m.property || '&mdash;')}</code></td>
+                      <td><code>${escHtml(m.name || '&mdash;')}</code></td>
+                      <td><small>${escHtml(m.content || '&mdash;')}</small></td>
+                      <td><code>${escHtml(m.charset || '&mdash;')}</code></td>
+                      <td><code>${escHtml(m['http-equiv'] || '&mdash;')}</code></td>
                     </tr>`).join('')}
                 </tbody>
               </table>
@@ -804,11 +1272,11 @@ function discoverSelectors() {
       if (!items.length) continue;
       const rows = items.map(m => `
         <tr class="${m.accepted ? 'table-success' : 'table-danger'}">
-          <td><code>${escHtml(m.property || '—')}</code></td>
-          <td><code>${escHtml(m.selector || '—')}</code></td>
+          <td><code>${escHtml(m.property || '&mdash;')}</code></td>
+          <td><code>${escHtml(m.selector || '&mdash;')}</code></td>
           <td>${m.accepted ? '<span class="badge bg-success">ok</span>' : '<span class="badge bg-danger">no</span>'}</td>
-          <td><small>${escHtml(m.reason || '—')}</small></td>
-          <td><small>${escHtml(m.content || '—')}</small></td>
+          <td><small>${escHtml(m.reason || '&mdash;')}</small></td>
+          <td><small>${escHtml(m.content || '&mdash;')}</small></td>
         </tr>`).join('');
       metaSections.push(`
         <details class="mb-2">
@@ -848,13 +1316,13 @@ function discoverSelectors() {
       const src = SRC_BADGE[res?.source] || '';
       const val = res?.value
         ? `<span class="text-success" style="font-size:.75rem;" title="${res.value}">${res.value.substring(0,55)}${res.value.length>55?'…':''}</span>`
-        : '<span class="text-muted" style="font-size:.75rem;">—</span>';
+        : '<span class="text-muted" style="font-size:.75rem;">&mdash;</span>';
       let btns = '<span class="text-muted" style="font-size:.72rem;">Negasit</span>';
       if (res?.candidates?.length) {
         btns = res.candidates.map(c => {
           const preview = (c.preview || '').substring(0,100).replace(/"/g,'&quot;');
           if (!c.selector) {
-            // Candidat din date structurate (JSON-LD/microdata) — fara selector CSS
+            // Candidat din date structurate (JSON-LD/microdata) &mdash; fara selector CSS
             const srcLabel = c.source === 'structured' ? 'JSON-LD' : (c.source || 'meta');
             return `<span class="badge rounded-pill me-1 mb-1"
               style="font-size:.68rem;background:rgba(25,135,84,0.12);color:#146c43;border:1px solid rgba(25,135,84,0.3);"
@@ -1102,7 +1570,7 @@ function openStream() {
   const sseTimeout = setTimeout(function() {
     if (!sseReceivedFirst) {
       if (_eventSource) { _eventSource.close(); _eventSource = null; }
-      appendLog({ status: 'start', message: 'SSE indisponibil — se comuta la polling...', ts: now() });
+      appendLog({ status: 'start', message: 'SSE indisponibil &mdash; se comuta la polling...', ts: now() });
       startPolling();
     }
   }, 5000);
@@ -1123,7 +1591,7 @@ function openStream() {
     if (!sseReceivedFirst) {
       clearTimeout(sseTimeout);
       if (_eventSource) { _eventSource.close(); _eventSource = null; }
-      appendLog({ status: 'start', message: 'SSE eroare — se comuta la polling...', ts: now() });
+      appendLog({ status: 'start', message: 'SSE eroare &mdash; se comuta la polling...', ts: now() });
       startPolling();
     } else {
       appendLog({ status: 'start', message: 'SSE: reconectare...', ts: now() });
@@ -1266,8 +1734,8 @@ function loadJobHistory() {
     }
     let rows = jobs.map(j => `
       <tr id="job-row-${j.job_id}">
-        <td class="font-monospace small text-muted">${j.job_id || '—'}</td>
-        <td class="small">${j.started || '—'}</td>
+        <td class="font-monospace small text-muted">${j.job_id || '&mdash;'}</td>
+        <td class="small">${j.started || '&mdash;'}</td>
         <td class="text-center"><span class="badge bg-secondary">${j.entries}</span></td>
         <td class="text-center"><span class="badge bg-success">${j.ok}</span></td>
         <td class="text-center"><span class="badge ${j.errors > 0 ? 'bg-danger' : 'bg-light text-muted border'}">${j.errors}</span></td>
@@ -1391,3 +1859,5 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 </script>
 {% endblock %}
+
+

@@ -74,7 +74,7 @@ body.app-body::before {
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: 15% minmax(0, 1fr);
+  grid-template-columns: 10.5% minmax(0, 1fr);
   min-height: 100vh;
 }
 
@@ -618,6 +618,17 @@ body.app-body::before {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+/* Dense tables for better data visibility (Excel-like) */
+.app-main .table {
+  font-size: 0.82rem;
+}
+
+.app-main .table > :not(caption) > * > * {
+  padding: 0.28rem 0.4rem;
+  vertical-align: middle;
+  line-height: 1.15;
 }
 
 .activity-item {

@@ -20,11 +20,14 @@ class Config:
         f"sqlite:///{BASE_DIR / 'instance' / 'scan_pret.db'}",
     )
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    SQLALCHEMY_ECHO = os.getenv("SQLALCHEMY_ECHO", "false").lower() in {"1", "true", "yes", "on"}
     # SQLite: timeout la lock contention (scraping thread + web thread)
     SQLALCHEMY_ENGINE_OPTIONS = {
         "connect_args": {"timeout": 30},
         "pool_pre_ping": True,
     }
+    ALLOW_RUNTIME_SCHEMA_CHANGES = os.getenv("ALLOW_RUNTIME_SCHEMA_CHANGES", "false").lower() in {"1", "true", "yes", "on"}
+    SLOW_QUERY_MS = int(os.getenv("SLOW_QUERY_MS", "250"))
     # Cheie pentru criptare API keys (generata automat daca lipseste din .env)
     _fernet_key = os.getenv("FERNET_KEY", "")
     FERNET_KEY = _fernet_key.encode() if _fernet_key else None

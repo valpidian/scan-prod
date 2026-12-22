@@ -61,7 +61,6 @@ def preview(product_id):
 
 
 @bp.route("/apply/<int:product_id>", methods=["POST"])
-@csrf.exempt
 def apply_one(product_id):
     """Aplica curatarea pe un singur produs."""
     p = CompetitorProduct.query.get_or_404(product_id)
@@ -73,7 +72,6 @@ def apply_one(product_id):
 
 
 @bp.route("/apply-all", methods=["POST"])
-@csrf.exempt
 def apply_all():
     """Aplica curatarea pe toate produsele murdare."""
     ids = request.get_json().get('ids', [])
@@ -92,7 +90,6 @@ def apply_all():
 
 
 @bp.route("/sku-strip/preview", methods=["POST"])
-@csrf.exempt
 def sku_strip_preview():
     """Preview: cate SKU-uri contin prefix-ul si cum ar arata dupa stergere."""
     data = request.get_json() or {}
@@ -125,7 +122,6 @@ def sku_strip_preview():
 
 
 @bp.route("/sku-strip/apply-one/<int:product_id>", methods=["POST"])
-@csrf.exempt
 def sku_strip_apply_one(product_id):
     """Aplica stergerea prefix-ului pe un singur produs."""
     data = request.get_json() or {}
@@ -143,7 +139,6 @@ def sku_strip_apply_one(product_id):
 
 
 @bp.route("/sku-strip/apply-selection", methods=["POST"])
-@csrf.exempt
 def sku_strip_apply_selection():
     """Aplica stergerea prefix-ului pe o selectie de produse (dupa ID)."""
     data = request.get_json() or {}
@@ -166,7 +161,6 @@ def sku_strip_apply_selection():
 
 
 @bp.route("/sku-strip/apply", methods=["POST"])
-@csrf.exempt
 def sku_strip_apply():
     """Aplica stergerea prefix-ului din toate SKU-urile care il contin."""
     data = request.get_json() or {}

@@ -5,8 +5,41 @@ from app.models.competitor import Competitor
 from app.models.competitor_product import CompetitorProduct
 from app.models.matching_rule import MatchingRule
 from app.models.product_match_score import ProductMatchScore
+from app.services.product_search_service import build_query
 
 bp = Blueprint("match_scores", __name__)
+
+
+def _parse_source_ids(raw_ids: str) -> list[int]:
+    if not raw_ids:
+        return []
+    chunks = [x.strip() for x in raw_ids.replace(";", ",").split(",")]
+    ids = []
+    for chunk in chunks:
+        if chunk.isdigit():
+            val = int(chunk)
+            if val not in ids:
+                ids.append(val)
+    return ids
+
+
+def _build_score_map(product_ids):
+    if not product_ids:
+        return {}
+    rows = (
+        db.session.query(
+            ProductMatchScore.product_id,
+            db.func.max(ProductMatchScore.score).label("best_score"),
+            db.func.count(ProductMatchScore.id).label("cnt"),
+        )
+        .filter(
+            ProductMatchScore.product_id.in_(product_ids),
+            ProductMatchScore.status == "pending",
+        )
+        .group_by(ProductMatchScore.product_id)
+        .all()
+    )
+    return {r.product_id: {"score": r.best_score, "count": r.cnt} for r in rows}
 
 
 # ── Pagina de reguli ──────────────────────────────────────────────────────────
@@ -18,7 +51,6 @@ def rules():
 
 
 @bp.route("/rules/save", methods=["POST"])
-@csrf.exempt
 def rules_save():
     data = request.get_json(silent=True) or {}
     rule_id = data.get("id")
@@ -59,7 +91,6 @@ def rules_save():
 
 
 @bp.route("/rules/<int:rule_id>/toggle", methods=["POST"])
-@csrf.exempt
 def rules_toggle(rule_id):
     rule = MatchingRule.query.get_or_404(rule_id)
     rule.is_active = not rule.is_active
@@ -68,7 +99,6 @@ def rules_toggle(rule_id):
 
 
 @bp.route("/rules/<int:rule_id>/delete", methods=["POST"])
-@csrf.exempt
 def rules_delete(rule_id):
     rule = MatchingRule.query.get_or_404(rule_id)
     if rule.is_system:
@@ -81,7 +111,6 @@ def rules_delete(rule_id):
 # ── Rulare scoring ────────────────────────────────────────────────────────────
 
 @bp.route("/run", methods=["POST"])
-@csrf.exempt
 def run():
     """Ruleaza motorul de scoring pentru produsele selectate si salveaza in DB."""
     data = request.get_json(silent=True) or {}
@@ -190,8 +219,100 @@ def review():
     )
 
 
+@bp.route("/scenario-lab", methods=["GET"])
+def scenario_lab():
+    """
+    Laborator pentru testarea scenariilor SKU/titlu/descriere pe unul sau mai multe produse.
+    Nu persista rezultate in DB, doar simuleaza scorurile curente.
+    """
+    from app.services.scoring_engine import run_scoring_for_product
+
+    raw_ids = (request.args.get("source_ids") or request.args.get("product_ids") or "").strip()
+    source_ids = _parse_source_ids(raw_ids)
+    min_score = request.args.get("min_score", 0.40, type=float)
+    per_source_limit = request.args.get("per_source_limit", 10, type=int)
+    experiment_competitors = request.args.getlist("experiment_competitors")
+    experiment_competitors = [c.strip() for c in experiment_competitors if c and c.strip()]
+    selected_competitors = experiment_competitors[:]
+
+    selector_filters = {
+        "competitor": request.args.get("competitor", "").strip(),
+        "q": request.args.get("q", "").strip(),
+        "sort": request.args.get("sort", "title").strip(),
+        "direction": request.args.get("direction", "asc").strip(),
+        "ai_status": request.args.get("ai_status", "").strip(),
+    }
+    selector_page = request.args.get("page", 1, type=int)
+    selector_per_page = request.args.get("per_page", 50, type=int)
+    if selector_per_page not in {50, 100, 200, 400}:
+        selector_per_page = 50
+    selector_pagination = build_query(selector_filters).paginate(
+        page=selector_page,
+        per_page=selector_per_page,
+        error_out=False,
+    )
+    selector_products = selector_pagination.items
+    selector_score_map = _build_score_map([p.id for p in selector_products])
+
+    rules = MatchingRule.get_active()
+    competitors = Competitor.query.order_by(Competitor.internal_code.asc()).all()
+    rows = []
+    stats = {
+        "sources": 0,
+        "pairs": 0,
+        "avg_score": 0.0,
+    }
+
+    if source_ids:
+        sources = CompetitorProduct.query.filter(CompetitorProduct.id.in_(source_ids)).all()
+        source_map = {p.id: p for p in sources}
+        ordered_sources = [source_map[sid] for sid in source_ids if sid in source_map]
+        stats["sources"] = len(ordered_sources)
+
+        score_sum = 0.0
+        for source in ordered_sources:
+            scored = run_scoring_for_product(
+                source,
+                target_competitors=selected_competitors or None,
+                rules=rules,
+                min_score=min_score,
+            )
+            for cand, score, breakdown in scored[:max(per_source_limit, 1)]:
+                rows.append({
+                    "source": source,
+                    "candidate": cand,
+                    "score": score,
+                    "breakdown": breakdown,
+                })
+                score_sum += score
+
+        rows.sort(key=lambda item: item["score"], reverse=True)
+        stats["pairs"] = len(rows)
+        if rows:
+            stats["avg_score"] = round(score_sum / len(rows), 3)
+
+    comp_map = {c.internal_code: c.display_name for c in competitors}
+
+    return render_template(
+        "match_scores/scenario_lab.html",
+        rows=rows,
+        selector_products=selector_products,
+        selector_pagination=selector_pagination,
+        selector_filters=selector_filters,
+        selector_per_page=selector_per_page,
+        selector_score_map=selector_score_map,
+        competitors=competitors,
+        comp_map=comp_map,
+        source_ids=source_ids,
+        min_score=min_score,
+        per_source_limit=per_source_limit,
+        selected_competitors=selected_competitors,
+        experiment_competitors=experiment_competitors,
+        stats=stats,
+    )
+
+
 @bp.route("/confirm", methods=["POST"])
-@csrf.exempt
 def confirm():
     data = request.get_json(silent=True) or {}
     ids = [int(x) for x in (data.get("ids") or []) if str(x).isdigit()]
@@ -216,7 +337,6 @@ def confirm():
 
 
 @bp.route("/reject", methods=["POST"])
-@csrf.exempt
 def reject():
     data = request.get_json(silent=True) or {}
     ids = [int(x) for x in (data.get("ids") or []) if str(x).isdigit()]
@@ -236,7 +356,6 @@ def reject():
 
 
 @bp.route("/delete", methods=["POST"])
-@csrf.exempt
 def delete():
     data = request.get_json(silent=True) or {}
     ids = [int(x) for x in (data.get("ids") or []) if str(x).isdigit()]

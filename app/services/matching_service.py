@@ -27,6 +27,10 @@ _DISTRIBUTOR_AFFIXES = re.compile(
     r'^(?:RO|EU|INT|LOC|WH|B2B|PRO|OEM)[-/]|[-/](?:RO|EU|INT|A|B|C|D|NEW|OLD|V\d)$',
     re.IGNORECASE
 )
+_GENERIC_MODEL_TERMS = {
+    "POMPA", "CONTROLER", "RECIRCULARE", "CENTRALA", "BOILER", "TERMOSTAT",
+    "AER", "CONDITIONAT", "INVERTER", "UNITATE", "SET", "KIT", "PRODUS",
+}
 
 
 def extract_model(text: str) -> list[str]:
@@ -37,7 +41,14 @@ def extract_model(text: str) -> list[str]:
     for pattern in _MODEL_PATTERNS:
         for m in pattern.finditer(text.upper()):
             val = m.group(1) if m.lastindex else m.group(0)
-            if len(val) >= 3 and val not in models:
+            # Evita termeni generici; pastreaza doar tokeni tehnici reali
+            # (ex: S150, FTXP25, KFR-35GW), de regula cu cel putin o cifra.
+            if (
+                len(val) >= 3
+                and any(ch.isdigit() for ch in val)
+                and val not in _GENERIC_MODEL_TERMS
+                and val not in models
+            ):
                 models.append(val)
     return models
 

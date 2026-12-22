@@ -74,8 +74,8 @@ def import_view():
             # Curata fisierul temporar
             try:
                 target_path.unlink()
-            except:
-                pass
+            except OSError as exc:
+                current_app.logger.warning("Nu am putut sterge fisierul temporar %s: %s", target_path, exc)
             
             return redirect(url_for("products.list_view"))
             

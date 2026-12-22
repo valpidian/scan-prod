@@ -1,5 +1,5 @@
-<script>
-// ── Constante pagina ──────────────────────────────────────────────────────
+﻿<script>
+// â”€â”€ Constante pagina â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const COMPETITOR_LOOKUP = {{ competitor_lookup | tojson }};
 const CSRF_TOKEN        = {{ csrf_token() | tojson }};
 const SCORE_MAP         = {{ score_map | tojson }};
@@ -9,27 +9,30 @@ function escHtml(s) {
     .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 
-// ── Renderer randuri JS (pentru infinite scroll) ──────────────────────────
+// â”€â”€ Renderer randuri JS (pentru infinite scroll) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function renderProductRows(products) {
   return products.map(p => {
     const comp       = escHtml(COMPETITOR_LOOKUP[p.cod_competitor] || '');
     const sursa      = COMPETITOR_LOOKUP[p.pret_preluat_sursa] || p.pret_preluat_sursa || '';
     const pretPreluat = p.pret_preluat
       ? `<span class="badge bg-info">${parseFloat(p.pret_preluat).toFixed(2)} lei</span>`
-      : '<span class="text-muted">—</span>';
+      : '<span class="text-muted">&mdash;</span>';
     const asocN    = p.asociere_count || 0;
     const asocCell = asocN > 0
       ? `<span class="badge bg-success me-1 asociere-toggle" data-id="${p.id}" style="cursor:pointer;" title="Click pentru detalii">
            ${asocN} asociat(e) <i class="fas fa-chevron-down ms-1" style="font-size:.65rem;"></i>
          </span>`
-      : '<span class="text-muted">—</span>';
+      : '<span class="text-muted">&mdash;</span>';
     const scoreInfo = SCORE_MAP[p.id] || (p.best_score != null ? {score: p.best_score, count: p.score_count || 1} : null);
     const scoreCell = scoreInfo
-      ? `<a href="/match-scores/review" class="badge score-pending" title="${scoreInfo.count} potriviri in asteptare">${Math.round(scoreInfo.score * 100)}%${scoreInfo.count > 1 ? ` <small class="ms-1 opacity-75">×${scoreInfo.count}</small>` : ''}</a>`
-      : '<span class="text-muted score-empty">—</span>';
+      ? `<a href="/match-scores/scenario-lab?source_ids=${p.id}" class="badge score-pending" title="${scoreInfo.count} potriviri in asteptare - deschide laborator scenarii">${Math.round(scoreInfo.score * 100)}%${scoreInfo.count > 1 ? ` <small class="ms-1 opacity-75">x${scoreInfo.count}</small>` : ''}</a>`
+      : '<span class="text-muted score-empty">&mdash;</span>';
     const pretSursa = p.pret_preluat_sursa
       ? `<span class="association-pill">${escHtml(p.pret_preluat_sursa)}</span>${sursa ? `<small class="d-block text-muted mt-1">${escHtml(sursa)}</small>` : ''}`
-      : '<span class="text-muted">—</span>';
+      : '<span class="text-muted">&mdash;</span>';
+    const urlCell = p.url
+      ? `<a href="${escHtml(p.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-xs btn-soft btn-pill" title="${escHtml(p.url)}"><i class="fas fa-external-link-alt me-1"></i> Deschide</a>`
+      : '<span class="text-muted">&mdash;</span>';
     const scrapeBtn = p.url
       ? `<button type="button" class="action-btn btn-scrape-product" title="Actualizeaza pretul" data-id="${p.id}"><i class="fas fa-sync-alt"></i></button>`
       : '';
@@ -40,7 +43,7 @@ function renderProductRows(products) {
         <div class="col-md-2"><label class="edit-label">Brand</label><input type="text" class="form-control form-control-sm" id="edit-brand-${p.id}" value="${escHtml(p.brand||'')}"></div>
         <div class="col-md-2"><label class="edit-label">Pret</label><input type="number" step="0.01" class="form-control form-control-sm" id="edit-pret-${p.id}" value="${p.pret||''}"></div>
         <div class="col-md-6"><label class="edit-label">Descriere</label><input type="text" class="form-control form-control-sm" id="edit-descriere-${p.id}" value="${escHtml(p.descriere)}"></div>
-        <div class="col-md-3"><label class="edit-label">Alerta pret <span class="text-muted fw-normal">(notifica ≤ valoare)</span></label><input type="number" step="0.01" class="form-control form-control-sm" id="edit-pret-alerta-${p.id}" value="${p.pret_alerta||''}" placeholder="ex: 150.00"></div>
+        <div class="col-md-3"><label class="edit-label">Alerta pret <span class="text-muted fw-normal">(notifica <= valoare)</span></label><input type="number" step="0.01" class="form-control form-control-sm" id="edit-pret-alerta-${p.id}" value="${p.pret_alerta||''}" placeholder="ex: 150.00"></div>
         <div class="col-md-12"><label class="edit-label">URL produs</label><input type="url" class="form-control form-control-sm" id="edit-url-${p.id}" value="${escHtml(p.url||'')}" placeholder="https://..."></div>
       </div>
       <div class="d-flex gap-2 mt-3">
@@ -51,18 +54,19 @@ function renderProductRows(products) {
     return `
       <tr id="row-${p.id}" data-id="${p.id}" data-has-asociere="${asocN > 0 ? '1' : '0'}">
         <td><input type="checkbox" class="form-check-input row-check" value="${p.id}"></td>
-        <td><small class="text-muted">#${p.id}</small></td>
+        <td><a href="/products/${p.id}" class="small text-decoration-none fw-semibold">#${p.id}</a></td>
         <td><span class="association-pill">${escHtml(p.cod_competitor)}</span>${comp ? `<small class="d-block text-muted mt-1">${comp}</small>` : ''}</td>
         <td><code class="small">${escHtml(p.sku)}</code></td>
         <td><span id="display-title-${p.id}">${escHtml(p.title)}</span></td>
-        <td><span id="display-pret-${p.id}">${p.pret || '—'}</span></td>
+        <td><span id="display-pret-${p.id}">${p.pret || '&mdash;'}</span></td>
         <td>${pretPreluat}</td>
-        <td><span id="display-brand-${p.id}">${escHtml(p.brand || '—')}</span></td>
+        <td><span id="display-brand-${p.id}">${escHtml(p.brand || '&mdash;')}</span></td>
         <td><span id="display-asociere-${p.id}">${asocCell}</span></td>
         <td id="score-cell-${p.id}">${scoreCell}</td>
+        <td>${urlCell}</td>
         <td>${pretSursa}</td>
-        <td>
-          <div class="d-flex gap-1 flex-wrap">
+        <td class="text-nowrap">
+          <div class="d-inline-flex gap-1 flex-nowrap align-items-center">
             <a href="/ai/associate/${p.id}" class="action-btn action-btn-ai" title="Asociere AI"><i class="fas fa-robot"></i></a>
             <button type="button" class="action-btn action-btn-edit" title="Editeaza" onclick="toggleEdit(${p.id})"><i class="fas fa-pen"></i></button>
             <button type="button" class="action-btn action-btn-history" title="Istoric preturi" onclick="toggleHistory(${p.id})"><i class="fas fa-chart-line"></i></button>
@@ -76,14 +80,14 @@ function renderProductRows(products) {
           </div>
         </td>
       </tr>
-      <tr id="edit-row-${p.id}" class="edit-row" style="display:none;"><td colspan="12" class="p-0"><div class="edit-panel">${editPanel}</div></td></tr>
-      <tr id="history-row-${p.id}" style="display:none;"><td colspan="12" class="p-0"><div class="history-panel" id="history-panel-${p.id}"><div class="text-center py-2 text-muted small"><i class="fas fa-spinner fa-spin"></i> Se incarca...</div></div></td></tr>
-      <tr id="ai-history-row-${p.id}" style="display:none;"><td colspan="12" class="p-0"><div class="ai-history-panel" id="ai-history-panel-${p.id}"><div class="text-center py-2 text-muted small"><i class="fas fa-spinner fa-spin"></i> Se incarca...</div></div></td></tr>
-      <tr id="asocieri-row-${p.id}" style="display:none;"><td colspan="12" class="p-0"><div class="asocieri-panel" id="asocieri-panel-${p.id}"><div class="text-center py-2 text-muted small"><i class="fas fa-spinner fa-spin"></i> Se incarca...</div></div></td></tr>`;
+      <tr id="edit-row-${p.id}" class="edit-row" style="display:none;"><td colspan="13" class="p-0"><div class="edit-panel">${editPanel}</div></td></tr>
+      <tr id="history-row-${p.id}" style="display:none;"><td colspan="13" class="p-0"><div class="history-panel" id="history-panel-${p.id}"><div class="text-center py-2 text-muted small"><i class="fas fa-spinner fa-spin"></i> Se incarca...</div></div></td></tr>
+      <tr id="ai-history-row-${p.id}" style="display:none;"><td colspan="13" class="p-0"><div class="ai-history-panel" id="ai-history-panel-${p.id}"><div class="text-center py-2 text-muted small"><i class="fas fa-spinner fa-spin"></i> Se incarca...</div></div></td></tr>
+      <tr id="asocieri-row-${p.id}" style="display:none;"><td colspan="13" class="p-0"><div class="asocieri-panel" id="asocieri-panel-${p.id}"><div class="text-center py-2 text-muted small"><i class="fas fa-spinner fa-spin"></i> Se incarca...</div></div></td></tr>`;
   }).join('');
 }
 
-// ── Debounce cautare ──────────────────────────────────────────────────────
+// â”€â”€ Debounce cautare â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 (function() {
   const input = document.getElementById('input-q');
   if (!input) return;
@@ -94,7 +98,7 @@ function renderProductRows(products) {
   });
 })();
 
-// ── Selectie randuri ──────────────────────────────────────────────────────
+// â”€â”€ Selectie randuri â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const selectedIds = new Set();
 
 function updateBulkBar() {
@@ -153,23 +157,29 @@ function selectWithoutAsociere() {
   });
 }
 
-// ── Procesare AI in masa ──────────────────────────────────────────────────
+// â”€â”€ Procesare AI in masa â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 document.getElementById('btn-ai-batch')?.addEventListener('click', function() {
   if (!selectedIds.size) return;
   window.location.href = `/products/ai-batch?${[...selectedIds].map(id => `ids=${id}`).join('&')}`;
 });
 
-// ── Helper: actualizeaza celula scor ─────────────────────────────────────
+document.getElementById('btn-scenario-lab')?.addEventListener('click', function() {
+  if (!selectedIds.size) return;
+  const ids = [...selectedIds].join(',');
+  window.location.href = `/match-scores/scenario-lab?source_ids=${encodeURIComponent(ids)}`;
+});
+
+// â”€â”€ Helper: actualizeaza celula scor â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function updateScoreCell(productId, pct) {
   const cell = document.getElementById(`score-cell-${productId}`);
   if (!cell) return;
   if (pct != null) {
-    cell.innerHTML = `<a href="/match-scores/review" class="badge score-pending" title="Potriviri in asteptare">${pct}%</a>`;
+    cell.innerHTML = `<a href="/match-scores/scenario-lab?source_ids=${productId}" class="badge score-pending" title="Potriviri in asteptare - deschide laborator scenarii">${pct}%</a>`;
     SCORE_MAP[productId] = {score: pct / 100, count: 1};
   }
 }
 
-// ── Calculeaza potriviri (scoring engine) ─────────────────────────────────
+// â”€â”€ Calculeaza potriviri (scoring engine) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 document.getElementById('btn-score-match')?.addEventListener('click', function() {
   if (!selectedIds.size) return;
   document.getElementById('score-modal-count').textContent = selectedIds.size;
@@ -213,7 +223,7 @@ async function runScoring() {
   }
 }
 
-// ── Stergere in grup ──────────────────────────────────────────────────────
+// â”€â”€ Stergere in grup â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 document.getElementById('btn-bulk-delete')?.addEventListener('click', async function() {
   if (!selectedIds.size) return;
   if (!confirm(`Stergi ${selectedIds.size} produse selectate? Actiunea este ireversibila.\nSe vor sterge si istoricul de preturi, asocierile si log-urile AI.`)) return;
@@ -257,7 +267,7 @@ document.getElementById('btn-bulk-delete')?.addEventListener('click', async func
   }
 });
 
-// ── Asocieri expandabile ──────────────────────────────────────────────────
+// â”€â”€ Asocieri expandabile â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 document.addEventListener('click', async function(e) {
   const toggle = e.target.closest('.asociere-toggle');
   if (!toggle) return;
@@ -297,13 +307,13 @@ document.addEventListener('click', async function(e) {
                     data-source="${id}" data-asociat="${p.id}" data-pret="${p.pret}">
                     <i class="fas fa-tag"></i> Preia pret</button>` : '');
               return `<tr id="asoc-row-${id}-${p.id}">
-                <td><code class="small">#${p.id}</code></td>
+                <td><a href="/products/${p.id}" class="small text-decoration-none fw-semibold">#${p.id}</a></td>
                 <td><small>${escHtml(p.display_name)}</small></td>
                 <td><code class="small">${escHtml(p.sku)}</code></td>
                 <td><small>${escHtml(p.title.substring(0,60))}${p.title.length>60?'...':''}</small></td>
-                <td><small>${escHtml(p.brand||'—')}</small></td>
-                <td class="text-end">${p.pret ? `<strong>${parseFloat(p.pret).toFixed(2)} lei</strong>` : '<span class="text-muted">—</span>'}</td>
-                <td>${p.url ? `<a href="${escHtml(p.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-xs btn-soft btn-pill"><i class="fas fa-external-link-alt"></i></a>` : '<span class="text-muted">—</span>'}</td>
+                <td><small>${escHtml(p.brand||'&mdash;')}</small></td>
+                <td class="text-end">${p.pret ? `<strong>${parseFloat(p.pret).toFixed(2)} lei</strong>` : '<span class="text-muted">&mdash;</span>'}</td>
+                <td>${p.url ? `<a href="${escHtml(p.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-xs btn-soft btn-pill"><i class="fas fa-external-link-alt"></i></a>` : '<span class="text-muted">&mdash;</span>'}</td>
                 <td>${pretCell}</td>
                 <td><button type="button" class="btn btn-xs btn-soft btn-pill btn-exclude-asoc"
                   data-source="${id}" data-excluded="${p.id}" title="Exclude asociere gresita">
@@ -319,7 +329,7 @@ document.addEventListener('click', async function(e) {
   }
 });
 
-// ── Preia pret din asociat ────────────────────────────────────────────────
+// â”€â”€ Preia pret din asociat â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 document.addEventListener('click', async function(e) {
   const btn = e.target.closest('.btn-pret-list');
   if (!btn) return;
@@ -346,7 +356,7 @@ document.addEventListener('click', async function(e) {
   } catch { btn.disabled = false; btn.innerHTML = '<i class="fas fa-tag"></i> Preia pret'; }
 });
 
-// ── Excludere asociere ────────────────────────────────────────────────────
+// â”€â”€ Excludere asociere â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 document.addEventListener('click', async function(e) {
   const btn = e.target.closest('.btn-exclude-asoc');
   if (!btn) return;
@@ -374,7 +384,7 @@ document.addEventListener('click', async function(e) {
   } catch { btn.disabled = false; btn.innerHTML = '<i class="fas fa-ban text-danger"></i>'; }
 });
 
-// ── Editare inline ────────────────────────────────────────────────────────
+// â”€â”€ Editare inline â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function toggleEdit(id) {
   const editRow = document.getElementById(`edit-row-${id}`);
   const editBtn = document.querySelector(`#row-${id} .action-btn-edit`);
@@ -409,8 +419,8 @@ async function saveEdit(id) {
     const data = await resp.json();
     if (data.ok) {
       document.getElementById(`display-title-${id}`).textContent = payload.title;
-      document.getElementById(`display-brand-${id}`).textContent = payload.brand || '—';
-      document.getElementById(`display-pret-${id}`).textContent  = payload.pret  || '—';
+      document.getElementById(`display-brand-${id}`).textContent = payload.brand || '&mdash;';
+      document.getElementById(`display-pret-${id}`).textContent  = payload.pret  || '&mdash;';
       status.innerHTML = '<span class="text-success"><i class="fas fa-check-circle"></i> Salvat</span>';
       setTimeout(() => toggleEdit(id), 800);
     }
@@ -422,7 +432,7 @@ async function saveEdit(id) {
   }
 }
 
-// ── Istoric AI ────────────────────────────────────────────────────────────
+// â”€â”€ Istoric AI â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function toggleAiHistory(id) {
   const row   = document.getElementById(`ai-history-row-${id}`);
   const panel = document.getElementById(`ai-history-panel-${id}`);
@@ -459,13 +469,13 @@ async function loadAiHistory(id, panel) {
         <tbody>
           ${logs.map(log => {
             const s    = AI_STATUS_LABELS[log.status] || { label: log.status, cls: 'bg-secondary' };
-            const conf = log.confidence != null ? `${Math.round(log.confidence * 100)}%` : '—';
+            const conf = log.confidence != null ? `${Math.round(log.confidence * 100)}%` : '&mdash;';
             const matched = log.matched_product_id
               ? `<a href="/products/${log.matched_product_id}" class="small">#${log.matched_product_id}</a>`
-              : '<span class="text-muted">—</span>';
+              : '<span class="text-muted">&mdash;</span>';
             const promptBadge = log.prompt_name
               ? `<span class="badge rounded-pill" style="background:rgba(111,66,193,0.12);color:#6f42c1;font-size:.7rem;">${escHtml(log.prompt_name)}</span>`
-              : '<span class="text-muted small">—</span>';
+              : '<span class="text-muted small">&mdash;</span>';
             const reason = log.reason || '';
             return `<tr>
               <td><small class="text-muted">${log.processed_at}</small></td>
@@ -473,9 +483,9 @@ async function loadAiHistory(id, panel) {
               <td>${promptBadge}</td>
               <td><span class="badge ${s.cls}">${s.label}</span></td>
               <td class="text-center"><small>${conf}</small></td>
-              <td><small class="text-muted" title="${escHtml(reason)}">${escHtml(reason.length > 60 ? reason.substring(0,60)+'…' : reason || '—')}</small></td>
+              <td><small class="text-muted" title="${escHtml(reason)}">${escHtml(reason.length > 60 ? reason.substring(0,60)+'...' : reason || '&mdash;')}</small></td>
               <td>${matched}</td>
-              <td><small class="text-muted">${log.confirmed_at || '—'}</small></td>
+              <td><small class="text-muted">${log.confirmed_at || '&mdash;'}</small></td>
             </tr>`;
           }).join('')}
         </tbody>
@@ -486,7 +496,7 @@ async function loadAiHistory(id, panel) {
   }
 }
 
-// ── Istoric preturi ───────────────────────────────────────────────────────
+// â”€â”€ Istoric preturi â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const historyCharts = {};
 
 function toggleHistory(id) {
@@ -543,7 +553,7 @@ async function loadHistory(id, panel) {
   }
 }
 
-// ── Scrape produs individual ──────────────────────────────────────────────
+// â”€â”€ Scrape produs individual â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 document.addEventListener('click', async function(e) {
   const btn = e.target.closest('.btn-scrape-product');
   if (!btn) return;
@@ -573,7 +583,7 @@ document.addEventListener('click', async function(e) {
   }
 });
 
-// ── Calculeaza potriviri per rand ─────────────────────────────────────────
+// â”€â”€ Calculeaza potriviri per rand â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 document.addEventListener('click', async function(e) {
   const btn = e.target.closest('.btn-score-row');
   if (!btn) return;
@@ -602,11 +612,11 @@ document.addEventListener('click', async function(e) {
       if (bestScores[String(id)] != null) updateScoreCell(id, bestScores[String(id)]);
       btn.innerHTML = `<i class="fas fa-check text-success"></i>`;
       btn.title = n > 0
-        ? `${n} potriviri gasite — click pentru revizuire`
+        ? `${n} potriviri gasite &mdash; click pentru revizuire`
         : 'Nicio potrivire gasita';
       if (n > 0) {
         btn.classList.add('btn-score-row--found');
-        btn.onclick = () => window.open('/match-scores/review', '_blank');
+        btn.onclick = () => window.open(`/match-scores/scenario-lab?source_ids=${id}`, '_blank');
       }
     } else {
       btn.innerHTML = '<i class="fas fa-exclamation-triangle text-warning"></i>';
@@ -621,7 +631,7 @@ document.addEventListener('click', async function(e) {
   }
 });
 
-// ── Infinite scroll ───────────────────────────────────────────────────────
+// â”€â”€ Infinite scroll â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 (function() {
   const ISINIT_HAS_NEXT = {{ 'true' if pagination.has_next else 'false' }};
   const LOAD_ALL        = {{ 'true' if load_all else 'false' }};
@@ -681,3 +691,5 @@ document.addEventListener('click', async function(e) {
   }
 })();
 </script>
+
+

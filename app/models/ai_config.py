@@ -9,8 +9,8 @@ def _fernet():
         key = current_app.config.get("FERNET_KEY")
         if key:
             return Fernet(key)
-    except Exception:
-        pass
+    except Exception as exc:
+        current_app.logger.warning("FERNET init failed: %s", exc)
     return None
 
 
@@ -33,8 +33,8 @@ class AIConfig(db.Model):
         if f and raw.startswith("gAA"):  # prefix tipic Fernet
             try:
                 return f.decrypt(raw.encode()).decode()
-            except Exception:
-                pass
+            except Exception as exc:
+                current_app.logger.warning("FERNET decrypt failed for AI key: %s", exc)
         return raw
 
     @api_key.setter

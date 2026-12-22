@@ -17,6 +17,7 @@ bp = Blueprint("scraping", __name__)
 # Cache in-memory pentru viteza (progress entries, stop flag)
 # Persista in ScrapingJob pentru supravietuire la restart
 _jobs = {}  # code -> {status, progress, stats, job_id, stop_requested}
+_category_crawl_progress = {}  # code -> progress info for category discovery
 
 
 # ── Index ──────────────────────────────────────────────────────────────────
@@ -109,7 +110,6 @@ def save_config(code):
 # ── Analyze sitemap → save URLs in DB ─────────────────────────────────────
 
 @bp.route("/<code>/analyze-sitemap", methods=["POST"])
-@csrf.exempt
 def analyze_sitemap(code):
     """Fetch sitemap, extrage URL-uri, le salveaza in DB (deduplicat), returneaza stats."""
     from app.services.web_scraping_service import fetch_sitemap_urls
@@ -156,13 +156,151 @@ def analyze_sitemap(code):
     })
 
 
+@bp.route("/<code>/discover-category", methods=["POST"])
+def discover_category_urls(code):
+    from app.services.web_scraping_service import discover_category_product_urls_v2, make_session
+
+    Competitor.query.filter_by(internal_code=code).first_or_404()
+    data = request.get_json() or {}
+    category_url = (data.get("category_url") or "").strip()
+    url_filter = (data.get("url_filter") or "").strip() or None
+    replace = bool(data.get("replace", False))
+    try:
+        max_pages = int(data.get("max_pages", 120))
+    except ValueError:
+        max_pages = 120
+    max_pages = max(10, min(max_pages, 1000))
+    try:
+        max_links = int(data.get("max_links", 5000))
+    except ValueError:
+        max_links = 5000
+    max_links = max(200, min(max_links, 50000))
+
+    if not category_url:
+        return jsonify({"error": "URL categorie necesar"}), 400
+
+    config = ScrapingConfig.query.filter_by(competitor_code=code).first()
+    user_agent = config.user_agent if config else None
+    block_res = config.block_resources if config and config.block_resources is not None else True
+    session = make_session(user_agent=user_agent, base_url=category_url, block_resources=block_res)
+
+    _category_crawl_progress[code] = {
+        "running": True,
+        "phase": "start",
+        "visited_pages": 0,
+        "queued_pages": 0,
+        "all_links_count": 0,
+        "checked_links": 0,
+        "product_hits": 0,
+        "updated_at": datetime.utcnow().isoformat(),
+    }
+
+    def _progress_cb(payload):
+        state = _category_crawl_progress.get(code, {})
+        state.update(payload or {})
+        state["running"] = True
+        state["updated_at"] = datetime.utcnow().isoformat()
+        _category_crawl_progress[code] = state
+
+    result = discover_category_product_urls_v2(
+        category_url=category_url,
+        url_filter=url_filter,
+        max_pages=max_pages,
+        max_links=max_links,
+        timeout=(config.timeout if config and config.timeout else 15),
+        user_agent=user_agent,
+        session=session,
+        progress_callback=_progress_cb,
+    )
+    urls = result.get("product_urls", [])
+
+    if replace:
+        ScrapingUrl.query.filter_by(competitor_code=code).delete()
+        db.session.commit()
+
+    existing = {r.url for r in ScrapingUrl.query.filter_by(competitor_code=code).with_entities(ScrapingUrl.url).all()}
+    new_urls = [u for u in urls if u not in existing]
+    for u in new_urls:
+        db.session.add(ScrapingUrl(competitor_code=code, url=u, status="pending"))
+    db.session.commit()
+
+    _category_crawl_progress[code] = {
+        "running": False,
+        "phase": "done",
+        "visited_pages": result.get("visited_pages", 0),
+        "queued_pages": 0,
+        "all_links_count": result.get("all_links_count", 0),
+        "checked_links": result.get("checked_links", 0),
+        "product_hits": len(urls),
+        "updated_at": datetime.utcnow().isoformat(),
+    }
+
+    return jsonify({
+        "ok": True,
+        "visited_pages": result.get("visited_pages", 0),
+        "all_links_count": result.get("all_links_count", 0),
+        "checked_links": result.get("checked_links", 0),
+        "total_found": len(urls),
+        "added": len(new_urls),
+        "existing": len(existing),
+        "errors": result.get("errors", []),
+    })
+
+
+@bp.route("/<code>/discover-category-progress", methods=["GET"])
+def discover_category_progress(code):
+    Competitor.query.filter_by(internal_code=code).first_or_404()
+    state = _category_crawl_progress.get(code) or {
+        "running": False,
+        "phase": "idle",
+        "visited_pages": 0,
+        "queued_pages": 0,
+        "all_links_count": 0,
+        "checked_links": 0,
+        "product_hits": 0,
+        "updated_at": None,
+    }
+    return jsonify(state)
+
+
+@bp.route("/<code>/diagnose-product-url", methods=["POST"])
+def diagnose_product_url(code):
+    from app.services.web_scraping_service import diagnose_product_metadata, make_session
+
+    Competitor.query.filter_by(internal_code=code).first_or_404()
+    data = request.get_json() or {}
+    target_url = (data.get("url") or "").strip()
+    if not target_url:
+        return jsonify({"error": "URL necesar"}), 400
+
+    config = ScrapingConfig.query.filter_by(competitor_code=code).first()
+    user_agent = config.user_agent if config else None
+    block_res = config.block_resources if config and config.block_resources is not None else True
+    session = make_session(user_agent=user_agent, base_url=target_url, block_resources=block_res)
+    result = diagnose_product_metadata(
+        target_url,
+        timeout=(config.timeout if config and config.timeout else 15),
+        user_agent=user_agent,
+        session=session,
+    )
+    return jsonify(result)
+
+
 # ── URLs list (AJAX paginare) ──────────────────────────────────────────────
 
 @bp.route("/<code>/urls", methods=["GET"])
-@csrf.exempt
 def urls_list(code):
     page = int(request.args.get("page", 1))
-    per_page = 50
+    per_page_raw = (request.args.get("per_page", "50") or "50").strip().lower()
+    if per_page_raw == "all":
+        per_page = 100000
+    else:
+        try:
+            per_page = int(per_page_raw)
+        except ValueError:
+            per_page = 50
+    if per_page not in (50, 100, 200, 400, 100000):
+        per_page = 50
     status_filter = request.args.get("status", "")
 
     q = ScrapingUrl.query.filter_by(competitor_code=code)
@@ -175,6 +313,7 @@ def urls_list(code):
     return jsonify({
         "total": total,
         "page": page,
+        "per_page": per_page,
         "pages": max(1, (total + per_page - 1) // per_page),
         "items": [
             {
@@ -195,7 +334,6 @@ def urls_list(code):
 # ── Delete all URLs ────────────────────────────────────────────────────────
 
 @bp.route("/<code>/urls/clear", methods=["POST"])
-@csrf.exempt
 def clear_urls(code):
     Competitor.query.filter_by(internal_code=code).first_or_404()
     ScrapingUrl.query.filter_by(competitor_code=code).delete()
@@ -203,10 +341,36 @@ def clear_urls(code):
     return jsonify({"ok": True})
 
 
+@bp.route("/<code>/urls/delete-selected", methods=["POST"])
+def delete_selected_urls(code):
+    Competitor.query.filter_by(internal_code=code).first_or_404()
+    data = request.get_json() or {}
+    ids = data.get("ids") or []
+    if not isinstance(ids, list):
+        return jsonify({"ok": False, "error": "Format invalid pentru ids."}), 400
+
+    selected_ids = []
+    for raw_id in ids:
+        try:
+            selected_ids.append(int(raw_id))
+        except (TypeError, ValueError):
+            continue
+
+    selected_ids = list(set(selected_ids))
+    if not selected_ids:
+        return jsonify({"ok": True, "deleted": 0})
+
+    deleted = ScrapingUrl.query.filter(
+        ScrapingUrl.competitor_code == code,
+        ScrapingUrl.id.in_(selected_ids),
+    ).delete(synchronize_session=False)
+    db.session.commit()
+    return jsonify({"ok": True, "deleted": deleted})
+
+
 # ── Reset status URL-uri ──────────────────────────────────────────────────
 
 @bp.route("/<code>/urls/reset", methods=["POST"])
-@csrf.exempt
 def reset_urls(code):
     """Reseteaza status URL-uri la 'pending'.
     which: 'errors' | 'scraped' | 'all' | 'suspicious'
@@ -319,7 +483,6 @@ def verify_results(code):
 # ── Curata URL-uri media ramase (imagini, PDF etc.) ────────────────────────
 
 @bp.route("/<code>/urls/clean-media", methods=["POST"])
-@csrf.exempt
 def clean_media_urls(code):
     """Sterge URL-urile de imagini/media ramase din importuri anterioare."""
     from app.services.web_scraping_service import _is_page_url
@@ -337,7 +500,6 @@ def clean_media_urls(code):
 # ── Test selector pe un URL ────────────────────────────────────────────────
 
 @bp.route("/<code>/test", methods=["POST"])
-@csrf.exempt
 def test_url(code):
     from app.services.web_scraping_service import test_scrape_url, make_session
     config = ScrapingConfig.query.filter_by(competitor_code=code).first()
@@ -362,24 +524,26 @@ def test_url(code):
 # ── Auto-discover selectori ────────────────────────────────────────────────
 
 @bp.route("/<code>/discover", methods=["POST"])
-@csrf.exempt
 def discover_selectors(code):
     from app.services.web_scraping_service import auto_discover_selectors, make_session
-    config = ScrapingConfig.query.filter_by(competitor_code=code).first()
-    data = request.get_json()
-    url = (data.get("url") or "").strip()
-    if not url:
-        return jsonify({"error": "URL necesar"}), 400
-    user_agent = config.user_agent if config else None
-    block_res = config.block_resources if config and config.block_resources is not None else True
-    session = make_session(user_agent=user_agent, base_url=url, block_resources=block_res)
-    return jsonify(auto_discover_selectors(url, user_agent=user_agent, session=session))
+    try:
+        config = ScrapingConfig.query.filter_by(competitor_code=code).first()
+        data = request.get_json() or {}
+        url = (data.get("url") or "").strip()
+        if not url:
+            return jsonify({"error": "URL necesar"}), 400
+        user_agent = config.user_agent if config else None
+        block_res = config.block_resources if config and config.block_resources is not None else True
+        session = make_session(user_agent=user_agent, base_url=url, block_resources=block_res)
+        return jsonify(auto_discover_selectors(url, user_agent=user_agent, session=session))
+    except Exception as exc:
+        current_app.logger.exception("discover_selectors failed")
+        return jsonify({"error": f"Auto-discover failed: {exc}"}), 500
 
 
 # ── Logs ───────────────────────────────────────────────────────────────────
 
 @bp.route("/<code>/logs", methods=["GET"])
-@csrf.exempt
 def get_logs(code):
     job_id  = request.args.get("job_id", "")
     offset  = int(request.args.get("offset", 0))
@@ -402,7 +566,6 @@ def get_logs(code):
 
 
 @bp.route("/<code>/logs/delete", methods=["POST"])
-@csrf.exempt
 def delete_logs(code):
     """Sterge log-urile unui job (sau toate daca job_id lipseste)."""
     Competitor.query.filter_by(internal_code=code).first_or_404()
@@ -417,7 +580,6 @@ def delete_logs(code):
 
 
 @bp.route("/<code>/logs/jobs", methods=["GET"])
-@csrf.exempt
 def get_log_jobs(code):
     """Lista job-urilor distincte (job_id + prima intrare start)."""
     rows = db.session.execute(
@@ -441,7 +603,6 @@ def get_log_jobs(code):
 # ── Start scraping job ─────────────────────────────────────────────────────
 
 @bp.route("/<code>/start", methods=["POST"])
-@csrf.exempt
 def start_job(code):
     Competitor.query.filter_by(internal_code=code).first_or_404()
     config = ScrapingConfig.query.filter_by(competitor_code=code).first()
@@ -687,7 +848,7 @@ def start_job(code):
                             title=result["title"], pret=result["pret"],
                             brand=result["brand"], descriere=result["descriere"],
                             categorie=result["categorie"], url=su.url,
-                            asociere="", imported_at=import_ts,
+                            imported_at=import_ts,
                         )
                         db.session.add(prod)
                         db.session.flush()
@@ -740,7 +901,6 @@ def start_job(code):
 # ── Force-reset job blocat ────────────────────────────────────────────────
 
 @bp.route("/<code>/force-reset", methods=["POST"])
-@csrf.exempt
 def force_reset(code):
     """Curata un job 'running' ramas blocat in DB fara thread activ (ex: dupa crash)."""
     _jobs.pop(code, None)
@@ -755,7 +915,6 @@ def force_reset(code):
 # ── Stop job ──────────────────────────────────────────────────────────────
 
 @bp.route("/<code>/stop", methods=["POST"])
-@csrf.exempt
 def stop_job(code):
     job = _jobs.get(code)
     if not job or job.get("status") != "running":
@@ -778,7 +937,6 @@ def stop_job(code):
 # ── Job status polling (fallback pentru browsere fara SSE) ────────────────
 
 @bp.route("/<code>/status", methods=["GET"])
-@csrf.exempt
 def job_status(code):
     job = _jobs.get(code)
     if not job:
