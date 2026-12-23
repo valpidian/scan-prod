@@ -1,0 +1,380 @@
+/*
+ * Shell pentru telefon și tabletă (M1 din docs/project/Specificatie_design_mobil_tableta.md).
+ *
+ * Regulă: nimic de aici nu se aplică la 992 px și peste. În afara `@media` sunt doar clase noi, ascunse implicit
+ * (`.m-*`, `.drawer-*`, `.workflow-step-desc`); orice altă regulă stă într-un `@media (max-width: 991.98px)`.
+ * Verificat de `tests/test_shell.py`.
+ *
+ * Se încarcă ultimul, ca regulile de aici să înlocuiască pe cele din main.css, sidebar.css și guide.css.
+ */
+
+/* Elemente noi, ascunse pe desktop */
+.m-topbar,
+.m-bottombar,
+.drawer-backdrop,
+.drawer-head,
+.drawer-quick,
+.workflow-step-desc {
+  display: none;
+}
+
+@media (max-width: 991.98px) {
+  /* Pagina: o singură coloană; meniul iese din flux (sertar) */
+  body.app-body {
+    padding-bottom: calc(var(--bottombar-h) + var(--safe-bottom));
+  }
+
+  .app-shell {
+    display: block;
+    min-height: 0;
+    /* Fără strat propriu: sertarul (fixed) din interior trebuie să stea deasupra fundalului și a barelor de la nivelul paginii. */
+    z-index: auto;
+  }
+
+  .app-main {
+    padding: var(--sp-2) calc(var(--sp-2) + var(--safe-right)) var(--sp-3) calc(var(--sp-2) + var(--safe-left));
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  .app-main-surface {
+    min-height: 0;
+    border-radius: var(--radius-lg);
+    /* `overflow: hidden` ar face din suprafață container de derulare și ar strica `position: sticky` al barelor de
+       acțiuni; `clip` taie la fel de rotunjit, fără să devină container (`visible` rămâne pentru browserele vechi). */
+    overflow: visible;
+    overflow: clip;
+  }
+
+  .workspace {
+    padding-top: var(--sp-3);
+  }
+
+  /* Bara de sus compactă */
+  .m-topbar {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-1);
+    position: sticky;
+    top: 0;
+    z-index: var(--z-topbar);
+    min-height: calc(var(--topbar-h) + var(--safe-top));
+    padding: var(--safe-top) calc(var(--sp-2) + var(--safe-right)) 0 calc(var(--sp-2) + var(--safe-left));
+    background: var(--brand-ink);
+    color: #fff;
+    border-bottom: 1px solid var(--sidebar-border);
+  }
+
+  .m-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--fs-lg);
+    font-weight: 600;
+    line-height: var(--lh-tight);
+  }
+
+  .m-iconbtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: var(--touch-min);
+    height: var(--touch-min);
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: inherit;
+    font-size: var(--fs-lg);
+  }
+
+  .m-iconbtn:hover,
+  .m-iconbtn:active {
+    background: rgba(255, 255, 255, 0.12);
+  }
+
+  .m-topbar .dropdown-menu .dropdown-item {
+    min-height: var(--touch-min);
+    display: flex;
+    align-items: center;
+  }
+
+  /* Marele antet de pagină: rămâne doar căutarea, deschisă din pictograma lupă (sau direct pe pagina de căutare) */
+  .topbar {
+    display: none;
+    padding: var(--sp-3);
+  }
+
+  .topbar.is-open {
+    display: block;
+  }
+
+  .topbar .topbar-copy,
+  .topbar .topbar-actions {
+    display: none;
+  }
+
+  /* Bara de jos */
+  .m-bottombar {
+    display: flex;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: var(--z-bottombar);
+    padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
+    background: var(--brand-ink);
+    border-top: 1px solid var(--sidebar-border);
+  }
+
+  .m-bottombar > a,
+  .m-bottombar > button {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: var(--bottombar-h);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: var(--sp-1);
+    border: 0;
+    background: transparent;
+    color: #cbd5e1;
+    font-size: var(--fs-min);
+    line-height: var(--lh-tight);
+    text-decoration: none;
+  }
+
+  .m-bottombar > a > i,
+  .m-bottombar > button > i {
+    font-size: var(--fs-lg);
+  }
+
+  .m-bottombar > a.is-active {
+    color: #fff;
+    box-shadow: inset 0 2px 0 var(--brand-accent);
+  }
+
+  .m-badge {
+    position: absolute;
+    top: 6px;
+    left: calc(50% + 6px);
+    min-width: 1.1rem;
+    height: 1.1rem;
+    padding: 0 0.3rem;
+    border-radius: var(--radius-pill);
+    background: #dc2626;
+    color: #fff;
+    font-size: var(--fs-min);
+    font-weight: 700;
+    line-height: 1.1rem;
+    text-align: center;
+  }
+
+  /* Sertarul de meniu (meniul din stânga, mutat în afara ecranului) */
+  .app-sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: var(--drawer-w);
+    min-height: 0;
+    z-index: var(--z-drawer);
+    padding: calc(var(--sp-3) + var(--safe-top)) var(--sp-3) calc(var(--sp-3) + var(--safe-bottom)) calc(var(--sp-3) + var(--safe-left));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-right: 1px solid var(--sidebar-border);
+    border-top: 0;
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform 0.22s ease, visibility 0s linear 0.22s;
+  }
+
+  .app-sidebar:focus {
+    outline: none;
+  }
+
+  body.drawer-open .app-sidebar {
+    transform: none;
+    visibility: visible;
+    transition: transform 0.22s ease, visibility 0s;
+  }
+
+  body.drawer-open {
+    overflow: hidden;
+  }
+
+  .drawer-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: calc(var(--z-drawer) - 1);
+    background: rgba(15, 23, 42, 0.55);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.22s ease, visibility 0s linear 0.22s;
+  }
+
+  body.drawer-open .drawer-backdrop {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 0.22s ease, visibility 0s;
+  }
+
+  .drawer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-2);
+    margin-bottom: var(--sp-2);
+    font-size: var(--fs-lg);
+  }
+
+  .drawer-head .m-iconbtn {
+    color: #fff;
+  }
+
+  .drawer-quick {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--sp-2);
+    margin-bottom: var(--sp-3);
+  }
+
+  .drawer-quick a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--sp-2);
+    min-height: var(--touch-min);
+    padding: 0 var(--sp-2);
+    border: 1px solid var(--sidebar-border);
+    border-radius: var(--radius-sm);
+    background: rgba(255, 255, 255, 0.06);
+    color: #eef4ff;
+    font-size: var(--fs-sm);
+    text-decoration: none;
+  }
+
+  /* Pașii din meniu: ținte tactile, text întreg, descrierea vizibilă (nu la hover) */
+  .app-sidebar .workflow-step-card {
+    min-height: var(--touch-min);
+    padding: var(--sp-2);
+    transition: none;
+  }
+
+  .app-sidebar .workflow-step-card:hover {
+    transform: none;
+  }
+
+  .app-sidebar .workflow-step-body strong {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    font-size: var(--fs-base);
+  }
+
+  .workflow-step-desc {
+    display: block;
+    margin-top: 2px;
+    color: rgba(238, 244, 255, 0.65);
+    font-size: var(--fs-min);
+    line-height: var(--lh-tight);
+  }
+
+  .app-sidebar .workflow-phase-label,
+  .app-sidebar .workflow-step-planned-badge,
+  .app-sidebar .workflow-next-tag,
+  .app-sidebar .workflow-step-state {
+    font-size: var(--fs-min);
+  }
+
+  .app-sidebar .sidebar-collapse-head {
+    min-height: var(--touch-min);
+  }
+
+  .app-sidebar .btn {
+    min-height: var(--touch-min);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--sp-2);
+  }
+
+  /* Bara „Urmează”: compactă */
+  .guide-bar {
+    margin-bottom: var(--sp-3);
+    padding: var(--sp-2) var(--sp-3);
+  }
+
+  .guide-bar-row {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    gap: var(--sp-2);
+  }
+
+  .guide-bar-copy {
+    flex: 1 1 auto;
+  }
+
+  .guide-bar-kicker {
+    font-size: var(--fs-min);
+  }
+
+  .guide-bar-message {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: var(--fs-sm);
+  }
+
+  .guide-bar-actions {
+    flex: 0 0 auto;
+    flex-direction: column-reverse;
+    align-items: flex-end;
+    gap: var(--sp-1);
+  }
+
+  .guide-bar-actions .btn {
+    min-height: var(--touch-min);
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .guide-bar-close {
+    min-width: var(--touch-min);
+    min-height: var(--touch-min);
+  }
+
+  .guide-help summary {
+    min-height: var(--touch-min);
+    display: flex;
+    align-items: center;
+  }
+
+  .guide-help dl {
+    grid-template-columns: 1fr;
+  }
+
+  .guide-help dt {
+    margin-top: var(--sp-1);
+  }
+
+  /* Comoditate */
+  .app-footer {
+    padding-bottom: var(--sp-3);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .app-sidebar,
+    .drawer-backdrop {
+      transition: none;
+    }
+  }
+}

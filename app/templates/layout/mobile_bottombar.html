@@ -1,0 +1,21 @@
+{# Bara de jos și fundalul sertarului, pentru telefon și tabletă (sub 992 px). Ascunse pe desktop din CSS. #}
+{% set _ep = request.endpoint or '' %}
+<div class="drawer-backdrop" data-shell-close aria-hidden="true"></div>
+<nav class="m-bottombar" aria-label="Navigare principală">
+  <a href="{{ url_for('dashboard.index') }}" class="{% if _ep.startswith('dashboard.') %}is-active{% endif %}"{% if _ep.startswith('dashboard.') %} aria-current="page"{% endif %}>
+    <i class="fas fa-house" aria-hidden="true"></i><span>Acasă</span>
+  </a>
+  <a href="{{ url_for('products.list_view') }}" class="{% if _ep.startswith('products.') %}is-active{% endif %}"{% if _ep.startswith('products.') %} aria-current="page"{% endif %}>
+    <i class="fas fa-box" aria-hidden="true"></i><span>Produse</span>
+  </a>
+  <a href="{{ url_for('scraping.index') }}" class="{% if _ep.startswith('scraping.') or _ep.startswith('site_profiles.') %}is-active{% endif %}"{% if _ep.startswith('scraping.') or _ep.startswith('site_profiles.') %} aria-current="page"{% endif %}>
+    <i class="fas fa-rotate" aria-hidden="true"></i><span>Scanare</span>
+  </a>
+  <a href="{{ url_for('catalog.discovery') }}" class="{% if _ep.startswith('catalog.') %}is-active{% endif %}"{% if _ep.startswith('catalog.') %} aria-current="page"{% endif %}>
+    <i class="fas fa-compass" aria-hidden="true"></i><span>Descoperire</span>
+  </a>
+  <button type="button" data-shell-toggle="drawer" aria-controls="app-drawer" aria-expanded="false">
+    <i class="fas fa-ellipsis" aria-hidden="true"></i><span>Mai mult</span>
+    {% if unread_notifications %}<b class="m-badge" aria-label="{{ unread_notifications }} notificări necitite">{{ unread_notifications }}</b>{% endif %}
+  </button>
+</nav>

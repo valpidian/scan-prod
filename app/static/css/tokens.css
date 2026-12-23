@@ -1,0 +1,72 @@
+/*
+ * Jetoane de design pentru telefon, tabletă și desktop (M0 din
+ * docs/project/Specificatie_design_mobil_tableta.md).
+ *
+ * Acest fișier DOAR definește variabile: nu schimbă aspectul niciunei pagini. Regulile noi (shell, componente,
+ * ecrane adaptate) folosesc aceste jetoane în loc de valori scrise în șabloane.
+ *
+ * Punctele de rupere sunt cele Bootstrap 5. Variabilele CSS nu se pot folosi în `@media`, deci valorile se scriu
+ * direct în regulă; lista de aici este singura sursă de adevăr:
+ *
+ *   telefon            < 576px    (xs)
+ *   telefon în peisaj  >= 576px   (sm)
+ *   tabletă în portret >= 768px   (md)
+ *   tabletă în peisaj  >= 992px   (lg)
+ *   desktop            >= 1200px  (xl)
+ *
+ * `prefers-reduced-motion` și zonele sigure se aplică de la M1, odată cu shell-ul.
+ *
+ * Reguli: ținte tactile >= --touch-min; text în câmpuri >= --fs-input (evită mărirea automată din iOS);
+ * text secundar >= --fs-min; nicio funcție doar la hover.
+ */
+:root {
+  /* Spațiere (scară de 4px) */
+  --sp-1: 0.25rem;
+  --sp-2: 0.5rem;
+  --sp-3: 0.75rem;
+  --sp-4: 1rem;
+  --sp-5: 1.5rem;
+  --sp-6: 2rem;
+
+  /* Scara tipografică */
+  --fs-min: 0.75rem;      /* 12px: minimul pentru orice text */
+  --fs-sm: 0.8125rem;     /* 13px: text secundar */
+  --fs-base: 0.9375rem;   /* 15px: text curent */
+  --fs-input: 1rem;       /* 16px: câmpuri de formular */
+  --fs-lg: 1.125rem;
+  --fs-xl: 1.375rem;
+  --fs-2xl: 1.75rem;
+  --lh-tight: 1.25;
+  --lh-base: 1.5;
+
+  /* Ținte tactile */
+  --touch-min: 44px;
+  --touch-gap: 8px;
+
+  /* Rază (completează --radius-md/lg/xl din main.css) */
+  --radius-sm: 10px;
+  --radius-pill: 999px;
+
+  /* Elemente de shell */
+  --topbar-h: 56px;
+  --bottombar-h: 56px;
+  --rail-w: 64px;
+  --sidebar-w: 280px;
+  --drawer-w: min(86vw, 320px);
+
+  /* Zone sigure (ecrane cu decupaj; 0 unde nu există) */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+
+  /* Straturi */
+  --z-topbar: 1030;
+  --z-bottombar: 1030;
+  --z-drawer: 1045;
+  --z-sheet: 1055;
+
+  /* Culorile de brand „Scan Prod”: aceleași ca în main.css, doar numite pentru reutilizare (manifest, aplicație) */
+  --brand-ink: #0f172a;     /* = theme-color */
+  --brand-accent: #2f80ed;  /* = --accent */
+}

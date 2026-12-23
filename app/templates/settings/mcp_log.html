@@ -5,8 +5,8 @@
 <section class="card">
   <div class="card-header d-flex flex-wrap gap-2 justify-content-between align-items-center">
     <span><i class="fas fa-list me-2"></i><strong>Jurnalul apelurilor MCP</strong> <span class="small text-muted">· ultimele 200 · argumentele nu se salvează</span></span>
-    <div class="d-flex gap-2">
-      <form method="get" class="d-flex gap-1">
+    <div class="d-flex flex-wrap gap-2">
+      <form method="get" class="d-flex flex-wrap gap-1">
         <select name="agent" class="form-select form-select-sm">
           <option value="">toți agenții</option>
           {% for n in agent_names %}<option value="{{ n }}" {% if n == selected_agent %}selected{% endif %}>{{ n }}</option>{% endfor %}
@@ -23,18 +23,18 @@
   </div>
   {% if calls %}
   <div class="table-responsive">
-    <table class="table table-sm mb-0">
+    <table class="table table-sm table-cards mb-0">
       <thead><tr><th>Când (UTC)</th><th>Agent</th><th>Metodă</th><th>Unealtă</th><th>Rezultat</th><th>Durată</th><th>IP</th></tr></thead>
       <tbody>
         {% for c in calls %}
         <tr>
           <td class="small">{{ c.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
           <td class="small">{{ c.agent_name or '' }}</td>
-          <td class="small"><code>{{ c.method }}</code></td>
+          <td class="small cell-secondary"><code>{{ c.method }}</code></td>
           <td class="small">{% if c.tool %}<code>{{ c.tool }}</code>{% endif %}</td>
           <td>{% if c.ok %}<span class="badge bg-success">ok</span>{% else %}<span class="badge bg-danger">{{ c.error_code or 'eroare' }}</span>{% endif %}</td>
-          <td class="small">{{ c.duration_ms }} ms</td>
-          <td class="small">{{ c.client_ip or '' }}</td>
+          <td class="small cell-secondary">{{ c.duration_ms }} ms</td>
+          <td class="small cell-secondary">{{ c.client_ip or '' }}</td>
         </tr>
         {% endfor %}
       </tbody>

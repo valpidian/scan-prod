@@ -59,13 +59,13 @@ function renderProductRows(products) {
         <td><code class="small">${escHtml(p.sku)}</code></td>
         <td><span id="display-title-${p.id}">${escHtml(p.title)}</span></td>
         <td><span id="display-pret-${p.id}">${p.pret || '&mdash;'}</span></td>
-        <td>${pretPreluat}</td>
-        <td><span id="display-brand-${p.id}">${escHtml(p.brand || '&mdash;')}</span></td>
+        <td class="cell-secondary">${pretPreluat}</td>
+        <td class="cell-secondary"><span id="display-brand-${p.id}">${escHtml(p.brand || '&mdash;')}</span></td>
         <td><span id="display-asociere-${p.id}">${asocCell}</span></td>
         <td id="score-cell-${p.id}">${scoreCell}</td>
-        <td>${urlCell}</td>
-        <td>${pretSursa}</td>
-        <td class="text-nowrap">
+        <td class="cell-secondary">${urlCell}</td>
+        <td class="cell-secondary">${pretSursa}</td>
+        <td class="text-nowrap cell-actions">
           <div class="d-inline-flex gap-1 flex-nowrap align-items-center">
             <a href="/ai/associate/${p.id}" class="action-btn action-btn-ai" title="Asociere AI"><i class="fas fa-robot"></i></a>
             <button type="button" class="action-btn action-btn-edit" title="Editeaza" onclick="toggleEdit(${p.id})"><i class="fas fa-pen"></i></button>
@@ -80,10 +80,10 @@ function renderProductRows(products) {
           </div>
         </td>
       </tr>
-      <tr id="edit-row-${p.id}" class="edit-row" style="display:none;"><td colspan="13" class="p-0"><div class="edit-panel">${editPanel}</div></td></tr>
-      <tr id="history-row-${p.id}" style="display:none;"><td colspan="13" class="p-0"><div class="history-panel" id="history-panel-${p.id}"><div class="text-center py-2 text-muted small"><i class="fas fa-spinner fa-spin"></i> Se incarca...</div></div></td></tr>
-      <tr id="ai-history-row-${p.id}" style="display:none;"><td colspan="13" class="p-0"><div class="ai-history-panel" id="ai-history-panel-${p.id}"><div class="text-center py-2 text-muted small"><i class="fas fa-spinner fa-spin"></i> Se incarca...</div></div></td></tr>
-      <tr id="asocieri-row-${p.id}" style="display:none;"><td colspan="13" class="p-0"><div class="asocieri-panel" id="asocieri-panel-${p.id}"><div class="text-center py-2 text-muted small"><i class="fas fa-spinner fa-spin"></i> Se incarca...</div></div></td></tr>`;
+      <tr id="edit-row-${p.id}" class="edit-row panel-row" style="display:none;"><td colspan="13" class="p-0"><div class="edit-panel">${editPanel}</div></td></tr>
+      <tr id="history-row-${p.id}" class="panel-row" style="display:none;"><td colspan="13" class="p-0"><div class="history-panel" id="history-panel-${p.id}"><div class="text-center py-2 text-muted small"><i class="fas fa-spinner fa-spin"></i> Se incarca...</div></div></td></tr>
+      <tr id="ai-history-row-${p.id}" class="panel-row" style="display:none;"><td colspan="13" class="p-0"><div class="ai-history-panel" id="ai-history-panel-${p.id}"><div class="text-center py-2 text-muted small"><i class="fas fa-spinner fa-spin"></i> Se incarca...</div></div></td></tr>
+      <tr id="asocieri-row-${p.id}" class="panel-row" style="display:none;"><td colspan="13" class="p-0"><div class="asocieri-panel" id="asocieri-panel-${p.id}"><div class="text-center py-2 text-muted small"><i class="fas fa-spinner fa-spin"></i> Se incarca...</div></div></td></tr>`;
   }).join('');
 }
 
@@ -293,7 +293,7 @@ document.addEventListener('click', async function(e) {
       panel.innerHTML = '<p class="text-muted small mb-0">Niciun produs asociat gasit.</p>';
     } else {
       panel.innerHTML = `
-        <table class="table table-sm table-hover mb-0">
+        <table class="table table-sm table-hover table-cards mb-0">
           <thead class="table-light">
             <tr><th>ID</th><th>Competitor</th><th>SKU</th><th>Titlu</th><th>Brand</th>
                 <th class="text-end">Pret</th><th>URL</th><th>Pret preluat</th><th></th></tr>
@@ -459,7 +459,7 @@ async function loadAiHistory(id, panel) {
       return;
     }
     panel.innerHTML = `
-      <table class="table table-sm table-hover mb-0">
+      <table class="table table-sm table-hover table-cards mb-0">
         <thead class="table-light">
           <tr>
             <th>Data procesare</th><th>Competitor tinta</th><th>Prompt folosit</th><th>Status</th>

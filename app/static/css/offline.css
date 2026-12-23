@@ -1,0 +1,56 @@
+/* Pagina „Fără conexiune” (PWA). Fără Bootstrap și fără resurse externe: trebuie să se afișeze exact când nu e rețea. */
+:root {
+  --offline-ink: #0f172a;
+  --offline-accent: #2f80ed;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body.offline-page {
+  min-height: 100vh;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  background: var(--offline-ink);
+  color: #e2e8f0;
+  font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  line-height: 1.5;
+}
+
+.offline-card {
+  width: min(28rem, 100%);
+  padding: 1.5rem;
+  border-radius: 1.25rem;
+  background: #1e293b;
+  text-align: center;
+}
+
+.offline-icon {
+  font-size: 2.5rem;
+}
+
+.offline-card h1 {
+  margin: 0.5rem 0 0.75rem;
+  font-size: 1.5rem;
+}
+
+.offline-card p {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+}
+
+.offline-retry {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 1.5rem;
+  border-radius: 999px;
+  background: var(--offline-accent);
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}

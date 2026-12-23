@@ -24,7 +24,8 @@
         <a href="{{ url_for('competitors.index') }}">Competitori</a>.
       </div>
     {% else %}
-      <table class="table table-hover mb-0">
+      <div class="table-responsive">
+      <table class="table table-hover table-cards mb-0">
         <thead class="table-light">
           <tr>
             <th>Cod intern</th>
@@ -73,7 +74,7 @@
                   <span class="text-muted">&mdash;</span>
                 {% endif %}
               </td>
-              <td class="text-end">
+              <td class="text-end cell-actions">
                 <a href="{{ url_for('scraping.config_view', code=c.internal_code) }}"
                    class="btn btn-sm btn-primary btn-pill">
                   <i class="fas fa-cog me-1"></i>Configureaza
@@ -83,6 +84,7 @@
           {% endfor %}
         </tbody>
       </table>
+      </div>
     {% endif %}
   </div>
 </div>

@@ -71,7 +71,7 @@
     <span class="small text-muted">auto = calculată din produsele proprii · manual = adăugată de tine</span>
   </div>
   <div class="table-responsive">
-    <table class="table table-hover mb-0">
+    <table class="table table-hover table-cards mb-0">
       <thead><tr><th>Brand</th><th>Categorie proprie</th><th class="text-end">Produse proprii</th><th>Origine</th><th>Stare</th><th style="width:120px;"></th></tr></thead>
       <tbody>
         {% for pair in d.pairs %}
@@ -81,7 +81,7 @@
           <td class="text-end">{{ pair.n_own }}</td>
           <td>{{ pair.origin }}</td>
           <td><span class="badge {% if pair.status == 'activ' %}bg-success{% else %}bg-secondary{% endif %}">{{ pair.status }}</span></td>
-          <td>
+          <td class="cell-actions">
             <form method="post" action="{{ url_for('catalog.pair_status', pair_id=pair.id) }}">
               {{ csrf() }}<input type="hidden" name="anchor" value="#matrice">
               {% if pair.status == 'activ' %}
@@ -127,7 +127,7 @@
     <span class="small text-muted">variantă de scriere → brand propriu (similaritate ≥ 0,92 sau nume conținut)</span>
   </div>
   <div class="table-responsive">
-    <table class="table table-hover mb-0">
+    <table class="table table-hover table-cards mb-0">
       <thead><tr><th>Variantă</th><th>Brand propus</th><th class="text-end">Scor</th><th class="text-end">Produse proprii / externe</th><th style="width:190px;"></th></tr></thead>
       <tbody>
         {% for row in d.proposals %}
@@ -136,14 +136,14 @@
           <td>{{ row.alias.brand.name }}</td>
           <td class="text-end">{{ '%.2f'|format(row.alias.score or 0) }}</td>
           <td class="text-end">{{ row.own }} / {{ row.external }}</td>
-          <td class="d-flex gap-1">
+          <td class="cell-actions"><div class="d-flex flex-wrap gap-1">
             {% for status, label in [('confirmat', 'Confirmă'), ('respins', 'Respinge')] %}
             <form method="post" action="{{ url_for('catalog.alias_status', alias_id=row.alias.id) }}">
               {{ csrf() }}<input type="hidden" name="anchor" value="#aliasuri"><input type="hidden" name="status" value="{{ status }}">
               <button class="btn {% if status == 'confirmat' %}btn-primary{% else %}btn-soft{% endif %} btn-pill btn-sm" type="submit">{{ label }}</button>
             </form>
             {% endfor %}
-          </td>
+          </div></td>
         </tr>
         {% else %}
         <tr><td colspan="5" class="text-muted">Nicio propunere de confirmat.</td></tr>
@@ -161,7 +161,7 @@
     <span class="small text-muted">apar ca brand pe alte site-uri și în cel puțin 3 titluri ale noastre</span>
   </div>
   <div class="table-responsive">
-    <table class="table table-hover mb-0">
+    <table class="table table-hover table-cards mb-0">
       <thead><tr><th>Brand</th><th class="text-end">Titluri proprii</th><th class="text-end">Produse externe</th><th style="width:170px;"></th></tr></thead>
       <tbody>
         {% for row in d.title_proposals %}
@@ -169,7 +169,7 @@
           <td><strong>{{ row.variant }}</strong></td>
           <td class="text-end">{{ row.own_titles }}</td>
           <td class="text-end">{{ row.external }}</td>
-          <td>
+          <td class="cell-actions">
             <form method="post" action="{{ url_for('catalog.brand_add') }}">
               {{ csrf() }}<input type="hidden" name="anchor" value="#din-titluri"><input type="hidden" name="name" value="{{ row.variant }}">
               <button class="btn btn-primary btn-pill btn-sm" type="submit">Adaugă ca brand</button>
@@ -194,7 +194,7 @@
     Produsele fără un brand din dicționar în titlu rămân fără brand și nu intră în descoperire.
   </div>
   <div class="table-responsive">
-    <table class="table table-hover mb-0">
+    <table class="table table-hover table-cards mb-0">
       <thead><tr><th>Sursă</th><th class="text-end">Produse</th><th>Brand dominant</th><th>Diagnostic</th><th class="text-end">Schimbări</th><th style="width:150px;"></th></tr></thead>
       <tbody>
         {% for check in d.source_checks %}{% set p = check.plan %}
@@ -202,14 +202,14 @@
           <td><strong>{{ check.competitor.internal_code }}</strong> <span class="small text-muted">{{ check.competitor.display_name }}</span></td>
           <td class="text-end">{{ p.total }}</td>
           <td>{% if p.dominant %}{{ p.dominant }} <span class="small text-muted">{{ (p.dominant_share * 100)|round|int }}% din produse · {{ (p.dominant_in_titles * 100)|round|int }}% în titlu</span>{% else %}—{% endif %}</td>
-          <td class="small">
+          <td class="small cell-stack">
             {% if p.fixed_value %}<span class="badge bg-warning text-dark">valoare fixă pe site</span>{% endif %}
             {% if p.site_name_hits %}<span class="badge bg-warning text-dark">numele site-ului: {{ p.site_name_hits }}</span>{% endif %}
             {% if not p.fixed_value and not p.site_name_hits %}<span class="text-muted">fără problemă detectată</span>{% endif %}
             {% if check.examples %}<div class="text-muted mt-1">{% for pid, old, new in check.examples %}{{ old or '—' }} → {{ new or 'fără brand' }}{% if not loop.last %} · {% endif %}{% endfor %}</div>{% endif %}
           </td>
           <td class="text-end">{{ p.changes|length }}{% if p.cleared %} <span class="small text-muted">({{ p.cleared }} golite)</span>{% endif %}</td>
-          <td>
+          <td class="cell-actions">
             {% if p.changes %}
             <form method="post" action="{{ url_for('catalog.source_brands', code=check.competitor.internal_code) }}">
               {{ csrf() }}
@@ -232,13 +232,13 @@
     <section class="card h-100" id="branduri">
       <div class="card-header">Dicționarul de branduri</div>
       <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover table-cards mb-0">
           <thead><tr><th>Brand</th><th>Alias-uri confirmate</th><th class="text-end">Proprii</th><th class="text-end" title="Produse proprii care au brandul scris în titlu">În titluri proprii</th><th class="text-end">Externe</th><th class="text-end">Categorii</th></tr></thead>
           <tbody>
             {% for row in d.brands %}
             <tr>
               <td><strong>{{ row.brand.name }}</strong></td>
-              <td class="small">{{ row.aliases|join(', ') or '—' }}</td>
+              <td class="small cell-stack">{{ row.aliases|join(', ') or '—' }}</td>
               <td class="text-end">{{ row.own_products }}</td>
               <td class="text-end {% if row.own_products and row.own_in_titles * 2 < row.own_products %}text-warning fw-bold{% endif %}">{{ row.own_in_titles }}</td>
               <td class="text-end">{{ row.external_products }}</td>
@@ -291,7 +291,7 @@
         numele unui site (brand extras greșit) se corectează la scanare.
       </div>
       <div class="table-responsive">
-        <table class="table table-sm mb-0">
+        <table class="table table-sm table-cards mb-0">
           <thead><tr><th>Variantă</th><th class="text-end">Produse</th></tr></thead>
           <tbody>
             {% for row in d.unresolved %}

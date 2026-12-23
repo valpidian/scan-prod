@@ -3,7 +3,7 @@
 
 {% block content %}
 <div class="card">
-  <div class="card-header d-flex align-items-center justify-content-between">
+  <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
     <div class="d-flex align-items-center gap-3">
       <span>Registru asocieri excluse</span>
       <span class="badge bg-secondary">{{ exclusions|length }} total</span>
@@ -13,7 +13,7 @@
     </a>
   </div>
   <div class="table-responsive">
-    <table class="table table-hover mb-0">
+    <table class="table table-hover table-cards mb-0">
       <thead>
         <tr>
           <th>Produs principal</th>
@@ -46,7 +46,7 @@
                 <span class="text-muted fst-italic">#{{ excl.product_id }} (produs sters)</span>
               {% endif %}
             </td>
-            <td class="text-center text-muted align-middle">
+            <td class="text-center text-muted align-middle cell-secondary">
               <i class="fas fa-ban text-danger"></i>
             </td>
             <td>
@@ -70,7 +70,7 @@
             <td class="align-middle">
               <small class="text-muted">{{ excl.created_at.strftime('%d.%m.%Y %H:%M') }}</small>
             </td>
-            <td class="align-middle">
+            <td class="align-middle cell-actions">
               <form method="post"
                     action="{{ url_for('products.undo_exclusion', exclusion_id=excl.id) }}"
                     onsubmit="return confirm('Anulezi excluderea acestei asocieri?')">

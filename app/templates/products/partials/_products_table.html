@@ -1,7 +1,7 @@
 ﻿<div class="card">
-  <div class="card-header d-flex align-items-center justify-content-between">
-    <div class="d-flex align-items-center gap-3">
-      <input type="checkbox" class="form-check-input" id="check-all-page" title="Selecteaza pagina">
+  <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <div class="d-flex flex-wrap align-items-center gap-3">
+      <input type="checkbox" class="form-check-input" id="check-all-page" title="Selecteaza pagina" aria-label="Selecteaza pagina">
       <span>Lista produse</span>
       <span class="badge bg-secondary">{{ pagination.total }} total</span>
       <span class="text-muted small">pagina {{ pagination.page }}/{{ pagination.pages }}</span>
@@ -17,7 +17,7 @@
   </div>
 
   <div class="table-responsive">
-    <table class="table table-sm table-hover mb-0" id="products-table">
+    <table class="table table-sm table-hover table-cards mb-0" id="products-table">
       <thead class="table-light sticky-top">
         <tr>
           <th style="width:36px;"></th>
@@ -77,14 +77,14 @@
           <td><code class="small">{{ product.sku }}</code></td>
           <td><span id="display-title-{{ product.id }}">{{ product.title }}</span></td>
           <td><span id="display-pret-{{ product.id }}">{{ product.pret or '&mdash;' }}</span></td>
-          <td>
+          <td class="cell-secondary">
             {% if product.pret_preluat %}
               <span class="badge bg-info">{{ "%.2f"|format(product.pret_preluat) }} lei</span>
             {% else %}
               <span class="text-muted">&mdash;</span>
             {% endif %}
           </td>
-          <td><span id="display-brand-{{ product.id }}">{{ product.brand or '&mdash;' }}</span></td>
+          <td class="cell-secondary"><span id="display-brand-{{ product.id }}">{{ product.brand or '&mdash;' }}</span></td>
           <td>
             <span id="display-asociere-{{ product.id }}">
               {% if _cnt > 0 %}
@@ -111,7 +111,7 @@
               <span class="text-muted score-empty">&mdash;</span>
             {% endif %}
           </td>
-          <td>
+          <td class="cell-secondary">
             {% if product.url %}
               <a href="{{ product.url }}" target="_blank" rel="noopener noreferrer"
                  class="btn btn-xs btn-soft btn-pill" title="{{ product.url }}">
@@ -121,7 +121,7 @@
               <span class="text-muted">&mdash;</span>
             {% endif %}
           </td>
-          <td>
+          <td class="cell-secondary">
             {% if product.pret_preluat_sursa %}
               <span class="association-pill">{{ product.pret_preluat_sursa }}</span>
               {% if competitor_lookup.get(product.pret_preluat_sursa) %}
@@ -131,7 +131,7 @@
               <span class="text-muted">&mdash;</span>
             {% endif %}
           </td>
-          <td class="text-nowrap">
+          <td class="text-nowrap cell-actions">
             <div class="d-inline-flex gap-1 flex-nowrap align-items-center">
               <a href="{{ url_for('ai_association.associate', product_id=product.id) }}"
                  class="action-btn action-btn-ai" title="Asociere AI">
@@ -172,7 +172,7 @@
         </tr>
 
         <!-- Panou editare inline -->
-        <tr id="edit-row-{{ product.id }}" class="edit-row" style="display:none;">
+        <tr id="edit-row-{{ product.id }}" class="edit-row panel-row" style="display:none;">
           <td colspan="13" class="p-0">
             <div class="edit-panel">
               <div class="row g-3">
@@ -228,7 +228,7 @@
         </tr>
 
         <!-- Panou istoric preturi -->
-        <tr id="history-row-{{ product.id }}" style="display:none;">
+        <tr id="history-row-{{ product.id }}" class="panel-row" style="display:none;">
           <td colspan="13" class="p-0">
             <div class="history-panel" id="history-panel-{{ product.id }}">
               <div class="text-center py-2 text-muted small">
@@ -239,7 +239,7 @@
         </tr>
 
         <!-- Panou istoric AI -->
-        <tr id="ai-history-row-{{ product.id }}" style="display:none;">
+        <tr id="ai-history-row-{{ product.id }}" class="panel-row" style="display:none;">
           <td colspan="13" class="p-0">
             <div class="ai-history-panel" id="ai-history-panel-{{ product.id }}">
               <div class="text-center py-2 text-muted small">
@@ -250,7 +250,7 @@
         </tr>
 
         <!-- Panou asocieri expandabil -->
-        <tr id="asocieri-row-{{ product.id }}" style="display:none;">
+        <tr id="asocieri-row-{{ product.id }}" class="panel-row" style="display:none;">
           <td colspan="13" class="p-0">
             <div class="asocieri-panel" id="asocieri-panel-{{ product.id }}">
               <div class="text-center py-2 text-muted small">

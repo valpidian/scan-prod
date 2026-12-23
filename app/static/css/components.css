@@ -1,0 +1,252 @@
+/*
+ * Componente pentru telefon și tabletă (M2 din docs/project/Specificatie_design_mobil_tableta.md §7):
+ * tabele (derulare / carduri / coloană fixă), ținte tactile, formulare, ferestre modale, bară de acțiuni.
+ *
+ * Regulă: pe desktop cu mouse nimic nu se schimbă. În afara `@media` sunt doar clase noi; restul stă în:
+ *   - (max-width: 575.98px)  telefon portret
+ *   - (max-width: 767.98px)  telefon și telefon în peisaj (tabele-carduri)
+ *   - (max-width: 991.98px), (pointer: coarse)  ecrane mici sau tactile (ținte tactile, formulare)
+ * Verificat de `tests/test_components.py`. Se încarcă după shell.css.
+ */
+
+/* Tabel cu prima coloană fixă (strategia A din specificație): `.table-sticky-first` pe <table>, în `.table-responsive`. */
+.table-sticky-first thead th:first-child,
+.table-sticky-first tbody td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface-strong, #fff);
+}
+
+/* Bară de acțiuni a unui formular: rând simplu pe desktop, lipită jos pe telefon (vezi mai jos). */
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+}
+
+/* Ținte tactile și formulare: ecrane mici SAU tactile (inclusiv tabletă în peisaj) */
+@media (max-width: 991.98px), (pointer: coarse) {
+  .btn {
+    min-height: var(--touch-min);
+  }
+
+  .form-control,
+  .form-select {
+    min-height: var(--touch-min);
+    font-size: var(--fs-input); /* 16px: iOS nu mai mărește pagina la focus */
+  }
+
+  textarea.form-control {
+    min-height: 6rem;
+  }
+
+  .form-check-input {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .form-check-label {
+    padding: var(--sp-2) 0;
+  }
+
+  .dropdown-item,
+  .list-group-item-action,
+  .nav-link {
+    min-height: var(--touch-min);
+    display: flex;
+    align-items: center;
+  }
+
+  .page-link {
+    min-width: var(--touch-min);
+    min-height: var(--touch-min);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .pagination {
+    flex-wrap: wrap;
+    gap: var(--sp-1);
+  }
+
+  .action-btn {
+    width: var(--touch-min);
+    height: var(--touch-min);
+    font-size: var(--fs-base);
+  }
+
+  .btn-close {
+    min-width: var(--touch-min);
+    min-height: var(--touch-min);
+  }
+}
+
+/* Ecrane mici: conținut care nu are voie să lărgească pagina */
+@media (max-width: 991.98px) {
+  img {
+    max-width: 100%;
+    height: auto;
+  }
+
+  pre {
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow-x: auto;
+  }
+
+  code {
+    word-break: break-word;
+  }
+
+  .form-actions {
+    position: sticky;
+    bottom: calc(var(--bottombar-h) + var(--safe-bottom));
+    z-index: 5;
+    padding: var(--sp-2) 0;
+    background: var(--surface-strong, #fff);
+    border-top: 1px solid var(--surface-border);
+  }
+
+  .form-actions .btn {
+    flex: 1 1 auto;
+  }
+}
+
+/* Sub 768 px: rândurile cu titlu și butoane (antete de carduri, bare de pagină) trec pe al doilea rând când nu mai încap,
+   în loc să strivească textul sau să iasă din ecran */
+@media (max-width: 767.98px) {
+  .d-flex.justify-content-between:not(.modal-header):not(.modal-footer):not(.m-topbar):not(.pagination) {
+    flex-wrap: wrap;
+    row-gap: var(--sp-2);
+  }
+}
+
+/* Telefon (până la 767 px): `table.table-cards` devine o listă de carduri. Etichetele vin din antet (data-label),
+   puse de js/responsive-tables.js. Antetul rămâne în pagină pentru cititoarele de ecran. */
+@media (max-width: 767.98px) {
+  .table-cards,
+  .table-cards tbody,
+  .table-cards tr,
+  .table-cards td {
+    display: block;
+    width: 100%;
+  }
+
+  .table-cards thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .table-cards tr {
+    margin: 0 0 var(--sp-3);
+    padding: var(--sp-2) var(--sp-3);
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius-md);
+    background: var(--surface-strong, #fff);
+  }
+
+  .table-cards td {
+    display: grid;
+    grid-template-columns: minmax(6rem, 38%) minmax(0, 1fr);
+    gap: var(--sp-2);
+    align-items: start;
+    padding: var(--sp-2) 0;
+    border: 0;
+    text-align: left !important;
+    word-break: break-word;
+  }
+
+  .table-cards td + td {
+    border-top: 1px solid var(--surface-border);
+  }
+
+  .table-cards td::before {
+    content: attr(data-label);
+    color: var(--text-muted);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+  }
+
+  /* Celule fără etichetă (selecție, acțiuni, rând gol cu colspan): pe toată lățimea cardului */
+  .table-cards td:not([data-label]),
+  .table-cards td[colspan] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .table-cards td:not([data-label])::before,
+  .table-cards td[colspan]::before {
+    content: none;
+  }
+
+  .table-cards td[data-empty] {
+    display: none;
+  }
+
+  /* Coloane secundare: dispar din card (rămân în tabel de la 768 px); detaliile complete sunt pe pagina produsului */
+  .table-cards td.cell-secondary {
+    display: none;
+  }
+
+  /* Conținut lung (formulare, liste): eticheta stă deasupra, nu lângă */
+  .table-cards td.cell-stack {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Acțiuni: butoanele se întind pe lățimea cardului, iar grupurile de pictograme pot trece pe rândul următor */
+  .table-cards td.cell-actions .btn {
+    width: 100%;
+  }
+
+  .table-cards td.cell-actions .d-inline-flex {
+    flex-wrap: wrap !important;
+  }
+
+  /* Rânduri-panou (editare, istoric) afișate de JavaScript cu `display: table-row`: în carduri rămân blocuri
+     și se lipesc de cardul produsului de deasupra */
+  .table-cards tr[style*="table-row"] {
+    display: block !important;
+  }
+
+  .table-cards tr.panel-row {
+    margin-top: calc(-1 * var(--sp-3));
+    border-top: 0;
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
+}
+
+/* Telefon în portret: ferestrele modale ocupă tot ecranul, cu butoanele de jos mereu la îndemână */
+@media (max-width: 575.98px) {
+  .modal-dialog {
+    margin: 0;
+    max-width: none;
+    min-height: 100%;
+  }
+
+  .modal-content {
+    min-height: 100vh;
+    min-height: 100dvh;
+    border: 0;
+    border-radius: 0;
+    padding-top: var(--safe-top);
+    padding-bottom: var(--safe-bottom);
+  }
+
+  .modal-footer {
+    position: sticky;
+    bottom: 0;
+    background: inherit;
+    flex-wrap: wrap;
+  }
+
+  .modal-footer .btn {
+    flex: 1 1 auto;
+  }
+}

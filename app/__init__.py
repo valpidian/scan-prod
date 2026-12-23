@@ -10,6 +10,7 @@ from app.logging_setup import configure_logging
 from app.utils.auth import (
     ADMIN_PATH_PREFIXES,
     MUTATING_METHODS,
+    OPEN_EXACT_PATHS,
     OPEN_PREFIXES,
     current_user,
     is_authenticated,
@@ -186,7 +187,7 @@ def register_security_guards(app):
     @app.before_request
     def enforce_authz():
         path = request.path or "/"
-        if any(path.startswith(prefix) for prefix in OPEN_PREFIXES):
+        if path in OPEN_EXACT_PATHS or any(path.startswith(prefix) for prefix in OPEN_PREFIXES):
             return None
         if not is_authenticated():
             return redirect(url_for("auth.login", next=path))

@@ -14,7 +14,7 @@
   </div>
 
 {% elif query_text %}
-  <div class="d-flex align-items-center justify-content-between mb-3">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
     <div>
       <span class="text-muted">Rezultate pentru</span>
       <strong class="ms-1">"{{ query_text }}"</strong>
@@ -25,7 +25,7 @@
   {% if results %}
     <div class="card">
       <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover table-cards mb-0">
           <thead class="table-light">
             <tr>
               <th>ID</th>
@@ -75,7 +75,7 @@
                   <span class="text-muted">—</span>
                 {% endif %}
               </td>
-              <td style="max-width:300px;">
+              <td class="cell-secondary" style="max-width:300px;">
                 <small class="text-muted">
                   {% if p.descriere %}
                     {{ p.descriere[:120] | highlight(query_text) }}{% if p.descriere|length > 120 %}...{% endif %}

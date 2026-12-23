@@ -8,13 +8,13 @@
     <span class="small text-muted">admin = modifică tot · operator = lucrează, fără zonele rezervate</span>
   </div>
   <div class="table-responsive">
-    <table class="table mb-0 align-middle">
+    <table class="table table-cards mb-0 align-middle">
       <thead><tr><th>Utilizator</th><th>Rol</th><th>Stare</th><th>Creat</th><th style="min-width:330px;">Acțiuni</th></tr></thead>
       <tbody>
         {% for u in users %}
         <tr>
           <td><strong>{{ u.username }}</strong>{% if u.id == current_user.id %} <span class="badge bg-light text-muted">tu</span>{% endif %}</td>
-          <td>
+          <td class="cell-stack">
             {% if u.id == current_user.id %}{{ u.role }}{% else %}
             <form method="post" action="{{ url_for('settings.users_update', user_id=u.id) }}" class="d-flex gap-1">
               {{ csrf() }}
@@ -26,8 +26,8 @@
             {% endif %}
           </td>
           <td>{% if u.is_active %}<span class="badge bg-success">activ</span>{% else %}<span class="badge bg-secondary">dezactivat</span>{% endif %}</td>
-          <td class="small">{{ u.created_at.strftime('%Y-%m-%d') }}</td>
-          <td>
+          <td class="small cell-secondary">{{ u.created_at.strftime('%Y-%m-%d') }}</td>
+          <td class="cell-stack">
             <div class="d-flex flex-wrap gap-1">
               {% if u.id != current_user.id %}
               <form method="post" action="{{ url_for('settings.users_update', user_id=u.id) }}">

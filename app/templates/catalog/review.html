@@ -44,28 +44,34 @@
   </div>
 </form>
 
-<form method="post" action="{{ url_for('catalog.review_decide') }}" class="card mb-4" id="candidati">
+<form method="post" action="{{ url_for('catalog.review_decide') }}" class="review-form mb-4" id="candidati">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="back" value="{{ request.full_path }}">
+  {# Bara de decizie: pe desktop deasupra listei; pe telefon lipită jos, deasupra barei de navigare (M3). Nu stă într-un `.card` (overflow: hidden ar anula `sticky`). #}
+  <div class="form-actions review-actions">
+    <input type="text" name="note" class="form-control form-control-sm review-note" placeholder="Observație (opțional)" aria-label="Observație (opțional)">
+    <button class="btn btn-primary btn-pill btn-sm" type="submit" name="decision" value="aprobat">Aprobă bifații</button>
+    <button class="btn btn-soft btn-pill btn-sm" type="submit" name="decision" value="amanat">Amână</button>
+    <button class="btn btn-soft btn-pill btn-sm" type="submit" name="decision" value="respins">Respinge</button>
+  </div>
+  <div class="card review-list">
   <div class="card-header d-flex flex-wrap gap-2 align-items-center justify-content-between">
     <span>{{ candidates|length }} candidați</span>
-    <div class="d-flex flex-wrap gap-2 align-items-center">
-      <input type="text" name="note" class="form-control form-control-sm" style="width:220px;" placeholder="Observație (opțional)">
-      <button class="btn btn-primary btn-pill btn-sm" type="submit" name="decision" value="aprobat">Aprobă bifații</button>
-      <button class="btn btn-soft btn-pill btn-sm" type="submit" name="decision" value="amanat">Amână</button>
-      <button class="btn btn-soft btn-pill btn-sm" type="submit" name="decision" value="respins">Respinge</button>
-    </div>
+    <label class="form-check mb-0 d-md-none">
+      <input type="checkbox" class="form-check-input" onclick="document.querySelectorAll('.candidate-check').forEach(c => c.checked = this.checked)">
+      <span class="form-check-label">Bifează toți</span>
+    </label>
   </div>
   <div class="table-responsive">
-    <table class="table table-hover mb-0 align-top">
+    <table class="table table-hover table-cards mb-0 align-top">
       <thead><tr>
-        <th style="width:32px;"><input type="checkbox" onclick="document.querySelectorAll('.candidate-check').forEach(c => c.checked = this.checked)"></th>
+        <th style="width:32px;" data-label="Selectează"><input type="checkbox" aria-label="Bifează toți" onclick="document.querySelectorAll('.candidate-check').forEach(c => c.checked = this.checked)"></th>
         <th>Produs</th><th>Brand · categorie</th><th class="text-end">Site-uri</th><th class="text-end">Preț min / median / max</th><th>Stare</th><th>Apariții</th>
       </tr></thead>
       <tbody>
         {% for c in candidates %}
         <tr>
-          <td><input type="checkbox" class="candidate-check" name="candidate_ids" value="{{ c.id }}"></td>
+          <td><input type="checkbox" class="candidate-check" name="candidate_ids" value="{{ c.id }}" aria-label="Selectează {{ c.title }}"></td>
           <td>
             <strong>{{ c.title }}</strong><br>
             <span class="small text-muted">{{ c.key_type }}: {{ c.key_value }}{% if c.gtin and c.key_type != 'gtin' %} · GTIN {{ c.gtin }}{% endif %}</span>
@@ -100,6 +106,7 @@
         {% endfor %}
       </tbody>
     </table>
+  </div>
   </div>
 </form>
 {% endif %}

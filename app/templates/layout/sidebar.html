@@ -1,6 +1,18 @@
 {% set current_endpoint = request.endpoint or '' %}
 <div class="sidebar-panel">
 
+  <!-- Doar pe telefon și tabletă (sertar): titlu, închidere, acces rapid -->
+  <div class="drawer-head">
+    <strong>Scan Prod</strong>
+    <button type="button" class="m-iconbtn" data-shell-close aria-label="Închide meniul"><i class="fas fa-times" aria-hidden="true"></i></button>
+  </div>
+  <nav class="drawer-quick" aria-label="Acces rapid">
+    <a href="{{ url_for('competitors.index') }}"><i class="fas fa-store" aria-hidden="true"></i>Competitori</a>
+    <a href="{{ url_for('settings.index') }}"><i class="fas fa-cog" aria-hidden="true"></i>Setări</a>
+    <a href="{{ url_for('search.advanced') }}"><i class="fas fa-search" aria-hidden="true"></i>Căutare</a>
+    <a href="{{ url_for('notifications.list_view') }}"><i class="fas fa-bell" aria-hidden="true"></i>Notificări</a>
+  </nav>
+
   <!-- Ordinea de lucru -->
   <section class="sidebar-card">
     <div class="sidebar-collapse-head" onclick="toggleSection('workflow')">
@@ -25,6 +37,7 @@
               <span class="workflow-step-number">{{ step.number }}</span>
               <div class="workflow-step-body">
                 <strong>{{ step.title }}</strong>
+                <span class="workflow-step-desc">{{ step.subtitle }}</span>
               </div>
               {% if step.planned %}<span class="workflow-step-planned-badge">{{ step.stage }}</span>{% endif %}
               {% if state and state.next %}<span class="workflow-next-tag" title="Următorul pas">▸</span>{% endif %}

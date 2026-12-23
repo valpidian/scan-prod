@@ -13,16 +13,16 @@
 
 <section class="card mb-4">
   <div class="card-header"><strong>Sursele și platforma lor</strong></div>
-  <div class="table-responsive"><table class="table mb-0 align-middle">
+  <div class="table-responsive"><table class="table table-cards mb-0 align-middle">
     <thead><tr><th>Sursă</th><th>Platformă</th><th>Date structurate</th><th>Sitemap-uri</th><th></th></tr></thead>
     <tbody>
       {% for row in data.sources %}{% set c = row.competitor %}{% set d = row.detection %}
       <tr>
         <td><strong>{{ c.internal_code }}</strong> <span class="text-muted small">{{ c.display_name }}</span></td>
         <td>{% if d and d.platform %}{{ data.platforms|selectattr('key', 'equalto', d.platform)|map(attribute='label')|first }} <span class="small text-muted">{{ (d.confidence * 100)|round|int }}%</span>{% elif d %}<span class="text-muted">necunoscută</span>{% else %}<span class="text-muted">nerecunoscută încă</span>{% endif %}</td>
-        <td class="small">{% if d %}{{ 'JSON-LD' if d.structured_flags.get('jsonld_product') else '—' }}{% endif %}</td>
-        <td class="small">{% if d %}{{ d.sitemap_list|length }}{% endif %}</td>
-        <td class="text-end"><a class="btn btn-soft btn-sm btn-pill" href="{{ url_for('site_profiles.source', code=c.internal_code) }}">Profil și optimizare</a></td>
+        <td class="small cell-secondary">{% if d %}{{ 'JSON-LD' if d.structured_flags.get('jsonld_product') else '—' }}{% endif %}</td>
+        <td class="small cell-secondary">{% if d %}{{ d.sitemap_list|length }}{% endif %}</td>
+        <td class="text-end cell-actions"><a class="btn btn-soft btn-sm btn-pill" href="{{ url_for('site_profiles.source', code=c.internal_code) }}">Profil și optimizare</a></td>
       </tr>
       {% endfor %}
     </tbody>
@@ -32,17 +32,17 @@
 <section class="card mb-4">
   <div class="card-header"><strong>Profiluri salvate</strong> <span class="small text-muted">({{ data.saved|length }})</span></div>
   {% if data.saved %}
-  <div class="table-responsive"><table class="table table-sm mb-0 align-top">
+  <div class="table-responsive"><table class="table table-sm table-cards mb-0 align-top">
     <thead><tr><th>Nume</th><th>Platformă</th><th>Selectori</th><th>Calitate la salvare</th><th>Din sursa</th><th></th></tr></thead>
     <tbody>
       {% for p in data.saved %}
       <tr>
         <td><strong>{{ p.name }}</strong>{% if p.notes %}<div class="small text-muted">{{ p.notes }}</div>{% endif %}</td>
         <td class="small">{{ p.platform or '—' }}</td>
-        <td class="small">{% for f in fields %}<div><span class="text-muted">{{ labels[f] }}:</span> <code>{{ p.selector_map.get(f) or '(automat)' }}</code></div>{% endfor %}</td>
-        <td class="small">{% for f, v in p.quality_map.items() %}<div>{{ labels.get(f, f) }}: {{ (v * 100)|round|int }}%</div>{% else %}—{% endfor %}</td>
+        <td class="small cell-stack">{% for f in fields %}<div><span class="text-muted">{{ labels[f] }}:</span> <code>{{ p.selector_map.get(f) or '(automat)' }}</code></div>{% endfor %}</td>
+        <td class="small cell-secondary">{% for f, v in p.quality_map.items() %}<div>{{ labels.get(f, f) }}: {{ (v * 100)|round|int }}%</div>{% else %}—{% endfor %}</td>
         <td class="small">{{ p.source_code or '' }}<div class="text-muted">{{ p.updated_at.strftime('%Y-%m-%d') }}</div></td>
-        <td><form method="post" action="{{ url_for('site_profiles.delete_profile', profile_id=p.id) }}" onsubmit="return confirm('Ștergi profilul?');">{{ csrf() }}<button class="btn btn-outline-danger btn-sm" type="submit">Șterge</button></form></td>
+        <td class="cell-actions"><form method="post" action="{{ url_for('site_profiles.delete_profile', profile_id=p.id) }}" onsubmit="return confirm('Ștergi profilul?');">{{ csrf() }}<button class="btn btn-outline-danger btn-sm" type="submit">Șterge</button></form></td>
       </tr>
       {% endfor %}
     </tbody>

@@ -1,0 +1,21 @@
+{#
+  Macro-uri comune pentru pagini adaptate la telefon și tabletă (M2).
+
+  Folosire:
+    {% from "partials/_macros.html" import responsive_table %}
+    {% call responsive_table(mode="cards") %}
+      <thead><tr><th>Produs</th><th>Preț</th></tr></thead>
+      <tbody>...</tbody>
+    {% endcall %}
+
+  mode="scroll"  (implicit) tabelul derulează orizontal în înveliș;
+  mode="cards"   sub 768 px fiecare rând devine un card, cu eticheta coloanei (are nevoie de <thead> cu <th>);
+  sticky_first   prima coloană rămâne fixă la derulare (doar cu mode="scroll").
+#}
+{% macro responsive_table(mode="scroll", classes="", table_id=none, sticky_first=false) %}
+<div class="table-responsive">
+  <table class="table{% if mode == 'cards' %} table-cards{% elif sticky_first %} table-sticky-first{% endif %}{% if classes %} {{ classes }}{% endif %}"{% if table_id %} id="{{ table_id }}"{% endif %}>
+    {{ caller() }}
+  </table>
+</div>
+{% endmacro %}

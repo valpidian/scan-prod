@@ -1,6 +1,9 @@
 .table-responsive {
   border-radius: 20px;
-  overflow: hidden;
+  /* Scroll orizontal când tabelul e mai lat decât ecranul; înainte `overflow: hidden` tăia coloanele fără scroll. */
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
 }
 
 .table {

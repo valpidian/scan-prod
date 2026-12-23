@@ -2,7 +2,7 @@
 {% block title %}Revizuire potriviri | Scan Pret{% endblock %}
 
 {% block content %}
-<div class="d-flex align-items-center justify-content-between mb-3">
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
   <div>
     <span class="eyebrow">Scoring Engine</span>
     <h4 class="mb-0">Revizuire potriviri calculate</h4>
@@ -19,19 +19,19 @@
 
 <!-- Statistici -->
 <div class="row g-3 mb-4">
-  <div class="col-sm-4">
+  <div class="col-4">
     <div class="card text-center py-2">
       <div class="fs-3 fw-bold text-warning">{{ stats.pending }}</div>
       <div class="small text-muted">In asteptare</div>
     </div>
   </div>
-  <div class="col-sm-4">
+  <div class="col-4">
     <div class="card text-center py-2">
       <div class="fs-3 fw-bold text-success">{{ stats.confirmed }}</div>
       <div class="small text-muted">Confirmate</div>
     </div>
   </div>
-  <div class="col-sm-4">
+  <div class="col-4">
     <div class="card text-center py-2">
       <div class="fs-3 fw-bold text-danger">{{ stats.rejected }}</div>
       <div class="small text-muted">Respinse</div>
@@ -63,7 +63,7 @@
 </div>
 
 <!-- Bara actiuni -->
-<div id="action-bar" class="card mb-3" style="display:none; border:2px solid rgba(47,128,237,0.3); background:rgba(47,128,237,0.05);">
+<div id="action-bar" class="card bulk-bar mb-3" style="display:none; border:2px solid rgba(47,128,237,0.3); background:rgba(47,128,237,0.05);">
   <div class="card-body py-2 d-flex align-items-center gap-3 flex-wrap">
     <span id="sel-count" class="fw-bold text-primary"></span>
     <button class="btn btn-success btn-pill btn-sm" onclick="bulkAction('confirm')">
@@ -91,11 +91,11 @@
     {% endif %}
   </div>
   <div class="table-responsive">
-    <table class="table table-sm table-hover mb-0">
+    <table class="table table-sm table-hover table-cards mb-0">
       <thead class="table-light sticky-top">
         <tr>
-          <th style="width:32px;">
-            <input type="checkbox" class="form-check-input" id="check-all" onchange="toggleAll(this.checked)">
+          <th style="width:32px;" data-label="Selecteaza">
+            <input type="checkbox" class="form-check-input" id="check-all" onchange="toggleAll(this.checked)" aria-label="Selecteaza toate">
           </th>
           <th>Produs sursa</th>
           <th>Candidat potrivit</th>
@@ -115,7 +115,7 @@
         <tr id="rec-row-{{ rec.id }}" class="{% if rec.status == 'confirmed' %}table-success{% elif rec.status == 'rejected' %}table-danger{% endif %}">
           <td>
             <input type="checkbox" class="form-check-input rec-check" value="{{ rec.id }}"
-                   onchange="updateBar()">
+                   onchange="updateBar()" aria-label="Selecteaza potrivirea {{ rec.id }}">
           </td>
           <td>
             {% if src %}
@@ -143,7 +143,7 @@
           <td class="text-center">
             <span class="badge bg-{{ score_cls }} fs-6">{{ score_pct }}%</span>
           </td>
-          <td>
+          <td class="cell-secondary">
             {% for label, val in breakdown.items() %}
               <span class="badge rounded-pill me-1 mb-1"
                     style="background:rgba(47,128,237,0.10);color:#1d4ed8;font-size:.68rem;"
@@ -161,7 +161,7 @@
               <span class="badge bg-danger">Respins</span>
             {% endif %}
           </td>
-          <td>
+          <td class="cell-actions">
             <div class="d-flex gap-1">
               {% if rec.status == 'pending' %}
               <button class="btn btn-xs btn-outline-success py-0 px-1"

@@ -88,21 +88,21 @@
     <form method="post" action="{{ url_for('site_profiles.apply_selectors', code=competitor.internal_code) }}">
       {{ csrf() }}
       <div class="table-responsive">
-        <table class="table table-sm align-top">
+        <table class="table table-sm table-cards align-top">
           <thead><tr><th style="width:40px;">Aplică</th><th>Câmp</th><th>Recomandat</th><th>Toate seturile (scor · exemple)</th></tr></thead>
           <tbody>
             {% for f in fields %}{% set rec = evaluation.recommended.get(f) %}
             <tr>
-              <td><input class="form-check-input" type="checkbox" name="use_{{ f }}" value="1" {% if rec and rec.improves %}checked{% endif %}></td>
+              <td><input class="form-check-input" type="checkbox" name="use_{{ f }}" value="1" aria-label="Aplică {{ labels[f] }}" {% if rec and rec.improves %}checked{% endif %}></td>
               <td><strong>{{ labels[f] }}</strong></td>
-              <td style="min-width:260px;">
+              <td class="cell-stack" style="min-width:260px;">
                 {% if rec %}
                   <input type="text" class="form-control form-control-sm font-monospace" name="sel_{{ f }}" value="{{ rec.selector }}" placeholder="(automat)">
                   <div class="small mt-1">{{ score_badge(rec.score) }} din <em>{{ rec.set }}</em>
                     {% if rec.improves %}<span class="text-success">· mai bun decât actualul ({{ pct(rec.current_score) }})</span>{% else %}<span class="text-muted">· egal cu actualul</span>{% endif %}</div>
                 {% endif %}
               </td>
-              <td class="small">
+              <td class="small cell-stack">
                 {% for row in evaluation.fields[f]|sort(attribute='score', reverse=True) %}
                   <div class="mb-1">{{ score_badge(row.score) }} <strong>{{ row.set }}</strong>
                     <code class="ms-1">{{ row.selector or '(automat)' }}</code>

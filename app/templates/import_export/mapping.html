@@ -26,7 +26,7 @@
         <h6 class="mb-3">Mapare Coloane</h6>
         
         <div class="table-responsive">
-          <table class="table table-sm table-hover">
+          <table class="table table-sm table-hover table-cards">
             <thead class="table-light">
               <tr>
                 <th>Coloana CSV</th>
@@ -40,7 +40,7 @@
                 <td>
                   <code class="bg-light px-2 py-1 rounded">{{ csv_column }}</code>
                 </td>
-                <td>
+                <td class="cell-stack">
                   <select name="mapping[{{ csv_column }}]" class="form-select form-select-sm mapping-select" 
                           data-csv-col="{{ csv_column }}" data-suggested="{{ suggested_mapping.get(csv_column, '') }}">
                     <option value="">-- Neglijeaza coloana --</option>

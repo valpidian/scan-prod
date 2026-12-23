@@ -31,7 +31,7 @@
     <span class="small text-muted">{{ d.approved_count }} aprobate din {{ d.sources|length }} · indicatorii vin din produsele deja scanate</span>
   </div>
   <div class="table-responsive">
-    <table class="table mb-0 align-top">
+    <table class="table table-cards mb-0 align-top">
       <thead><tr><th>Sursă</th><th>Indicatori automați</th><th>Audit în vigoare</th><th style="min-width:380px;">Audit nou</th></tr></thead>
       <tbody>
         {% for row in d.sources %}{% set c = row.competitor %}{% set i = row.indicators %}{% set a = row.audit %}
@@ -42,7 +42,7 @@
             <a class="small" href="{{ url_for('scraping.config_view', code=c.internal_code) }}">configurare scanare</a>
             {% if not c.is_active %}<br><span class="badge bg-secondary">inactiv</span>{% endif %}
           </td>
-          <td class="small">
+          <td class="small cell-stack">
             {% if i.total %}
               {{ i.total }} produse · preț {{ pct(i.with_price) }} · brand {{ pct(i.with_brand) }} · categorie {{ pct(i.with_category) }}<br>
               URL-uri de categorie: {{ pct(i.category_like_urls) }}
@@ -55,7 +55,7 @@
               <span class="text-muted">Nescanat încă. Scanează 5–10 pagini de produs la pasul 2.</span>
             {% endif %}
           </td>
-          <td class="small">
+          <td class="small cell-stack">
             {% if a %}
               <span class="badge {% if a.status == 'aprobat' %}bg-success{% else %}bg-warning text-dark{% endif %}">{{ a.status }}</span>
               {{ a.created_at.strftime('%Y-%m-%d') }}{% if a.audited_by %} · {{ a.audited_by }}{% endif %}<br>
@@ -67,7 +67,7 @@
               <span class="text-muted">neauditat</span>
             {% endif %}
           </td>
-          <td>
+          <td class="cell-stack">
             <form method="post" action="{{ url_for('catalog.source_audit', competitor_id=c.id) }}" class="row g-1 small">
               {{ csrf() }}
               <div class="col-12 d-flex flex-wrap gap-3">
@@ -75,10 +75,10 @@
                 <label><input type="checkbox" name="product_pages_ok" value="1" {% if (a and a.product_pages_ok) or (not a and i.product_pages_ok) %}checked{% endif %}> pagini de produs</label>
                 <label><input type="checkbox" name="robots_respected" value="1" {% if not a or a.robots_respected %}checked{% endif %}> robots.txt respectat</label>
               </div>
-              <div class="col-6"><input class="form-control form-control-sm" name="structured_data" placeholder="Date structurate: Product, brand, mpn…" value="{{ a.structured_data if a and a.structured_data else '' }}"></div>
-              <div class="col-3"><input class="form-control form-control-sm" name="delay_seconds" placeholder="pauză s" value="{{ a.delay_seconds if a and a.delay_seconds is not none else '' }}"></div>
-              <div class="col-3"><input class="form-control form-control-sm" name="max_requests_per_run" placeholder="max cereri" value="{{ a.max_requests_per_run if a and a.max_requests_per_run else '' }}"></div>
-              <div class="col-12"><input class="form-control form-control-sm" name="notes" placeholder="Observații"></div>
+              <div class="col-12 col-sm-6"><input class="form-control form-control-sm" name="structured_data" placeholder="Date structurate: Product, brand, mpn…" aria-label="Date structurate" value="{{ a.structured_data if a and a.structured_data else '' }}"></div>
+              <div class="col-6 col-sm-3"><input class="form-control form-control-sm" name="delay_seconds" inputmode="decimal" placeholder="pauză s" aria-label="Pauză în secunde" value="{{ a.delay_seconds if a and a.delay_seconds is not none else '' }}"></div>
+              <div class="col-6 col-sm-3"><input class="form-control form-control-sm" name="max_requests_per_run" inputmode="numeric" placeholder="max cereri" aria-label="Maxim de cereri pe rulare" value="{{ a.max_requests_per_run if a and a.max_requests_per_run else '' }}"></div>
+              <div class="col-12"><input class="form-control form-control-sm" name="notes" placeholder="Observații" aria-label="Observații"></div>
               <div class="col-12 d-flex gap-2">
                 <button class="btn btn-primary btn-pill btn-sm" type="submit" name="status" value="aprobat">Aprobă</button>
                 <button class="btn btn-soft btn-pill btn-sm" type="submit" name="status" value="de corectat">De corectat</button>
@@ -131,7 +131,7 @@
   <div class="card-body text-muted small">Nu există încă categorii proprii. Scanează sursa proprie și apasă „Recalculează” la pasul 10.</div>
   {% endif %}
   <div class="table-responsive">
-    <table class="table mb-0">
+    <table class="table table-cards mb-0">
       <thead><tr><th>Categorie proprie</th><th>Site-uri</th><th>Pagini</th></tr></thead>
       <tbody>
         {% for row in d.coverage %}
@@ -142,9 +142,9 @@
             {% else %}<span class="badge bg-secondary">{{ row.approved_sites|length }} / {{ d.usage_min }} site-uri aprobate</span>{% endif %}
           </td>
           <td class="small">{{ row.sites|length }} active · {{ row.approved_sites|length }} aprobate</td>
-          <td class="small">
+          <td class="small cell-stack">
             {% for page in row.pages %}
-            <div class="d-flex align-items-center gap-2 mb-1 {% if not page.is_active %}text-muted{% endif %}">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-1 {% if not page.is_active %}text-muted{% endif %}">
               <span class="badge bg-light text-dark">{{ page.competitor.internal_code }}</span>
               <span class="badge bg-light text-dark">{{ page.kind }}</span>
               <a href="{{ page.url }}" target="_blank" rel="noopener noreferrer" class="text-truncate" style="max-width:420px;">{{ page.url }}</a>

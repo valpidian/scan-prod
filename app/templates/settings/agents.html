@@ -90,14 +90,14 @@
       </div>
       {% if agents %}
       <div class="table-responsive">
-        <table class="table mb-0 align-middle">
+        <table class="table table-cards mb-0 align-middle">
           <thead><tr><th>Agent</th><th>Drepturi</th><th>Token</th><th>Ultima folosire</th><th>Stare</th><th style="min-width:280px;">Acțiuni</th></tr></thead>
           <tbody>
             {% for a in agents %}
             <tr>
               <td><strong>{{ a.name }}</strong>{% if a.description %}<div class="small text-muted">{{ a.description }}</div>{% endif %}
                 <div class="small text-muted">creat {{ a.created_at.strftime('%Y-%m-%d') }}{% if a.created_by %} de {{ a.created_by }}{% endif %}</div></td>
-              <td>
+              <td class="cell-stack">
                 <form method="post" action="{{ url_for('settings.agents_update', agent_id=a.id) }}" class="d-flex gap-1">
                   {{ csrf() }}
                   <select name="scope" class="form-select form-select-sm" style="max-width:120px;">
@@ -107,9 +107,9 @@
                 </form>
               </td>
               <td class="small"><code>{{ a.token_hint }}</code><div class="text-muted">{{ a.token_created_at.strftime('%Y-%m-%d %H:%M') }} UTC</div></td>
-              <td class="small">{% if a.last_used_at %}{{ a.last_used_at.strftime('%Y-%m-%d %H:%M') }} UTC<div class="text-muted">{{ a.last_ip or '' }}</div>{% else %}<span class="text-muted">niciodată</span>{% endif %}</td>
+              <td class="small cell-secondary">{% if a.last_used_at %}{{ a.last_used_at.strftime('%Y-%m-%d %H:%M') }} UTC<div class="text-muted">{{ a.last_ip or '' }}</div>{% else %}<span class="text-muted">niciodată</span>{% endif %}</td>
               <td>{% if a.is_active %}<span class="badge bg-success">activ</span>{% else %}<span class="badge bg-secondary">oprit</span>{% endif %}</td>
-              <td>
+              <td class="cell-stack">
                 <div class="d-flex flex-wrap gap-1">
                   <form method="post" action="{{ url_for('settings.agents_update', agent_id=a.id) }}">
                     {{ csrf() }}<input type="hidden" name="active" value="{{ '0' if a.is_active else '1' }}">

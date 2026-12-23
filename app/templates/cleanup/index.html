@@ -141,8 +141,8 @@
       {# Tabel produse — acelasi sistem ca /products/ #}
       <div id="sku-table-wrap" class="d-none">
         <div class="card">
-          <div class="card-header d-flex align-items-center justify-content-between">
-            <div class="d-flex align-items-center gap-3">
+          <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div class="d-flex flex-wrap align-items-center gap-3">
               <input type="checkbox" class="form-check-input" id="sku-check-all" title="Selecteaza pagina curenta">
               <span>Lista produse cu prefix in SKU</span>
               <span class="badge bg-secondary" id="sku-table-count-badge"></span>
@@ -158,7 +158,7 @@
             </div>
           </div>
           <div class="table-responsive">
-            <table class="table table-hover mb-0" id="sku-products-table">
+            <table class="table table-hover table-cards mb-0" id="sku-products-table">
               <thead>
                 <tr>
                   <th style="width:36px;"></th>
@@ -194,7 +194,7 @@
   </div>
 {% else %}
   <div class="card">
-    <div class="card-header d-flex align-items-center justify-content-between">
+    <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
       <span><i class="fas fa-exclamation-triangle text-warning me-2"></i>Produse cu date murdare</span>
       <div class="d-flex gap-2 align-items-center">
         <input type="text" class="form-control form-control-sm" id="filter-input"
@@ -203,7 +203,7 @@
       </div>
     </div>
     <div class="table-responsive">
-      <table class="table table-hover mb-0" id="dirty-table">
+      <table class="table table-hover table-cards mb-0" id="dirty-table">
         <thead class="table-light">
           <tr>
             <th style="width:40px;">
@@ -222,11 +222,11 @@
           {% for item in dirty %}
           <tr id="dirty-row-{{ item.id }}" data-id="{{ item.id }}">
             <td><input type="checkbox" class="form-check-input row-check" value="{{ item.id }}"></td>
-            <td><small class="text-muted">#{{ item.id }}</small></td>
+            <td class="cell-secondary"><small class="text-muted">#{{ item.id }}</small></td>
             <td><span class="association-pill">{{ item.cod_competitor }}</span></td>
             <td><code class="small">{{ item.sku }}</code></td>
             <td><small>{{ item.title }}</small></td>
-            <td>
+            <td class="cell-secondary">
               {% for f in item.fields %}
                 <span class="badge bg-light text-dark border me-1">{{ f }}</span>
               {% endfor %}
@@ -240,8 +240,8 @@
                 {% endif %}
               {% endfor %}
             </td>
-            <td>
-              <div class="d-flex gap-1">
+            <td class="cell-actions">
+              <div class="d-flex flex-wrap gap-1">
                 <button class="action-btn action-btn-edit" title="Preview"
                         onclick="previewProduct({{ item.id }})">
                   <i class="fas fa-eye"></i>
@@ -254,7 +254,7 @@
             </td>
           </tr>
           <!-- Rand preview (ascuns) -->
-          <tr id="preview-row-{{ item.id }}" style="display:none;">
+          <tr id="preview-row-{{ item.id }}" class="panel-row" style="display:none;">
             <td colspan="8" class="p-0">
               <div class="edit-panel" id="preview-content-{{ item.id }}">
                 <div class="text-center text-muted py-2">
@@ -547,13 +547,13 @@ function skuRenderTable() {
   tbody.innerHTML = pageItems.map(s => `
     <tr id="sku-row-${s.id}" data-id="${s.id}" ${skuSelectedIds.has(s.id) ? 'class="selected-row"' : ''}>
       <td><input type="checkbox" class="form-check-input sku-row-check" value="${s.id}" ${skuSelectedIds.has(s.id) ? 'checked' : ''}></td>
-      <td><small class="text-muted">#${s.id}</small></td>
+      <td class="cell-secondary"><small class="text-muted">#${s.id}</small></td>
       <td><span class="association-pill">${escapeHtml(s.cod_competitor)}</span></td>
       <td><code class="small text-danger">${escapeHtml(s.sku_before)}</code></td>
-      <td class="text-center text-muted px-0">→</td>
+      <td class="text-center text-muted px-0 cell-secondary">→</td>
       <td><code class="small text-success">${escapeHtml(s.sku_after)}</code></td>
       <td><small class="text-muted" title="${escapeHtml(s.title)}">${escapeHtml(s.title.substring(0,60))}${s.title.length>60?'…':''}</small></td>
-      <td>
+      <td class="cell-actions">
         <button class="action-btn action-btn-ai" title="Curata prefix din SKU" onclick="skuCleanOne(${s.id})">
           <i class="fas fa-broom"></i>
         </button>

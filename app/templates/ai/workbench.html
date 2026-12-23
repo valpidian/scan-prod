@@ -40,6 +40,7 @@
         {% endif %}
       </div>
       <div class="card-body">
+        <div class="table-responsive">
         <table class="table table-sm mb-0">
           <tbody>
             <tr>
@@ -84,6 +85,7 @@
             {% endif %}
           </tbody>
         </table>
+        </div>
       </div>
     </div>
 
@@ -131,7 +133,7 @@
       </div>
       <div class="card-body p-0">
         <div class="table-responsive">
-          <table class="table table-sm table-hover mb-0" id="candidates-table">
+          <table class="table table-sm table-hover table-cards mb-0" id="candidates-table">
             <thead class="table-light">
               <tr>
                 <th style="width:50px;">ID</th>
@@ -147,7 +149,7 @@
                 {% set c = row.product %}
                 <tr id="candidate-row-{{ c.id }}" data-id="{{ c.id }}">
                   <td><code class="bg-light px-1 rounded small">#{{ c.id }}</code></td>
-                  <td>
+                  <td class="cell-stack">
                     <div class="fw-semibold small">{{ c.title[:60] }}{% if c.title|length > 60 %}...{% endif %}</div>
                     <div class="text-muted" style="font-size:0.75rem;">
                       SKU: {{ c.sku }}
@@ -156,7 +158,7 @@
                       {% endif %}
                     </div>
                   </td>
-                  <td><small>{{ c.brand or '—' }}</small></td>
+                  <td class="cell-secondary"><small>{{ c.brand or '—' }}</small></td>
                   <td class="text-end">
                     {% if c.pret %}<small><strong>{{ "%.2f"|format(c.pret) }}</strong></small>
                     {% else %}<small class="text-muted">—</small>{% endif %}

@@ -10,9 +10,9 @@
   </ol>
 </nav>
 
-<div class="d-flex align-items-center gap-3 mb-4">
-  <div>
-    <h4 class="mb-0">{{ competitor.display_name }}</h4>
+<div class="d-flex flex-wrap align-items-center gap-3 mb-4">
+  <div class="min-w-0">
+    <h4 class="mb-0 text-break">{{ competitor.display_name }}</h4>
     <span class="text-muted small">{{ competitor.source_host }}</span>
   </div>
   <span class="association-pill">{{ competitor.internal_code }}</span>
@@ -72,7 +72,7 @@
                 <i class="fas fa-question-circle"></i>
               </a>
             </label>
-            <input type="text" name="price_selector" id="price_selector"
+            <input type="text" name="price_selector" id="price_selector" autocapitalize="off" autocomplete="off" spellcheck="false"
                    class="form-control font-monospace"
                    value="{{ competitor.price_selector or '' }}"
                    placeholder="ex: .product-new-price, span[data-price], strong.Price">
@@ -116,7 +116,7 @@
             Selector CSS
             <span class="text-muted fw-normal">(optional — implicit cel de mai sus)</span>
           </label>
-          <input type="text" id="test-selector" class="form-control font-monospace"
+          <input type="text" id="test-selector" class="form-control font-monospace" autocapitalize="off" autocomplete="off" spellcheck="false"
                  value="{{ competitor.price_selector or '' }}"
                  placeholder="ex: .product-new-price">
         </div>
@@ -136,6 +136,7 @@
     <div class="card mb-4">
       <div class="card-header">Statistici produse</div>
       <div class="card-body p-0">
+        <div class="table-responsive">
         <table class="table table-sm mb-0">
           <tbody>
             <tr>
@@ -169,6 +170,7 @@
             </tr>
           </tbody>
         </table>
+        </div>
       </div>
     </div>
 

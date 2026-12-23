@@ -1,4 +1,4 @@
-<header class="topbar">
+<header class="topbar{% if request.endpoint == 'search.advanced' %} is-open{% endif %}" id="app-search">
   <div class="topbar-copy">
     <span class="eyebrow">Mail-style control room</span>
     <div class="topbar-title-row">

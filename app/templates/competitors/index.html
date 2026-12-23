@@ -53,7 +53,7 @@
         <span class="small text-muted">{{ competitors|length }} inregistrari</span>
       </div>
       <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover table-cards mb-0">
           <thead>
             <tr>
               <th>Cod intern</th>
@@ -75,7 +75,7 @@
                   <strong>{{ competitor.display_name }}</strong>
                   <div class="small text-muted">{{ competitor.source_host }}</div>
                 </td>
-                <td class="text-break">
+                <td class="text-break cell-secondary">
                   <a href="{{ competitor.source_url }}" target="_blank" rel="noreferrer">{{ competitor.source_url }}</a>
                 </td>
                 <td>
@@ -92,14 +92,14 @@
                     <span class="badge text-bg-light">Competitor</span>
                   {% endif %}
                 </td>
-                <td>
+                <td class="cell-secondary">
                   {% if competitor.price_selector %}
                     <code class="small text-muted">{{ competitor.price_selector[:40] }}{% if competitor.price_selector|length > 40 %}…{% endif %}</code>
                   {% else %}
                     <span class="text-muted small fst-italic">neconfgurat</span>
                   {% endif %}
                 </td>
-                <td>
+                <td class="cell-actions">
                   <a href="{{ url_for('competitors.detail', code=competitor.internal_code) }}"
                      class="btn btn-sm btn-soft btn-pill" title="Setari competitor">
                     <i class="fas fa-cog"></i>

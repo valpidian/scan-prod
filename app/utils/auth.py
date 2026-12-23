@@ -26,6 +26,8 @@ ADMIN_PATH_PREFIXES = (
 # /mcp nu folosește sesiunea: are autentificare proprie (token Bearer), vezi app/routes/mcp.py.
 # /healthz: verificare de disponibilitate pentru monitorizare; nu expune date.
 OPEN_PREFIXES = ("/auth/", "/static/", "/favicon.ico", "/mcp", "/healthz")
+# Resurse de instalare a aplicației (PWA), potrivire exactă: nu conțin date, vezi app/routes/pwa.py.
+OPEN_EXACT_PATHS = ("/manifest.webmanifest", "/sw.js", "/offline")
 
 
 def current_user():

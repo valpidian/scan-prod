@@ -1,0 +1,196 @@
+/*
+ * Ecrane de nivel 1 pe telefon și tabletă (M3): dashboard, revizuirea candidaților, notificări, starea scanării,
+ * detaliul produsului. Aici stau doar regulile specifice acestor ecrane; componentele comune sunt în components.css.
+ * Pe desktop (≥ 992 px) nimic nu se schimbă, în afară de câteva reguli neutre, enumerate în teste.
+ */
+
+/* Neutre: nu schimbă aspectul de desktop */
+.min-w-0 {
+  min-width: 0;
+}
+
+.review-form {
+  display: flex;
+  flex-direction: column;
+}
+
+.review-actions {
+  justify-content: flex-end;
+  margin-bottom: var(--sp-3);
+}
+
+.review-note {
+  width: 220px;
+}
+
+.job-bar-progress {
+  width: 120px;
+  height: 6px;
+}
+
+.url-link {
+  max-width: 340px;
+}
+
+.job-log {
+  height: 420px;
+  overflow-y: auto;
+  font-size: 0.78rem;
+  font-family: monospace;
+  line-height: 1.6;
+}
+
+/* Sub 992 px (telefon și tabletă) */
+@media (max-width: 991.98px) {
+  /* Revizuire: lista primește locul de sus, bara de decizie coboară lipită deasupra barei de navigare */
+  .review-list {
+    order: 1;
+  }
+
+  .review-actions {
+    order: 2;
+    justify-content: stretch;
+    margin-bottom: 0;
+  }
+
+  .review-note {
+    width: auto;
+    flex: 1 1 100%;
+  }
+
+  .review-actions .btn {
+    flex: 1 1 0;
+  }
+
+  /* Scanare în execuție: bara de oprire rămâne la vedere sub bara de sus, pe orice filă */
+  .job-bar {
+    position: sticky;
+    top: calc(var(--topbar-h) + var(--safe-top) + var(--sp-1));
+    z-index: calc(var(--z-topbar) - 1);
+    flex-wrap: wrap;
+  }
+
+  .job-bar .flex-grow-1 {
+    flex: 1 1 10rem;
+  }
+
+  .job-bar-progress {
+    order: 3;
+    flex: 1 1 100%;
+    width: auto;
+  }
+
+  .job-bar > .btn {
+    order: 4;
+    flex: 1 1 8rem;
+  }
+
+  /* Filele (5 la număr) nu se mai așază pe mai multe rânduri: se derulează lateral */
+  .tabs-scroll {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .tabs-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tabs-scroll .nav-link {
+    white-space: nowrap;
+  }
+
+  .job-log {
+    height: min(420px, 55vh);
+  }
+
+  /* Bara de acțiuni în lot (Produse, Revizuire potriviri): apare când bifezi ceva, lipită deasupra barei de jos,
+     ca să se vadă și când lista e derulată departe de ea */
+  .bulk-bar {
+    position: fixed;
+    left: calc(var(--sp-2) + var(--safe-left));
+    right: calc(var(--sp-2) + var(--safe-right));
+    bottom: calc(var(--bottombar-h) + var(--safe-bottom) + var(--sp-2));
+    z-index: calc(var(--z-bottombar) - 1);
+    max-height: 45vh;
+    overflow-y: auto;
+    margin-bottom: 0 !important;
+    box-shadow: var(--shadow-lg);
+  }
+
+  /* Navigația Setărilor: ținte tactile (settings.css se încarcă după acest fișier: selector mai specific) */
+  .settings-shell .settings-nav a {
+    min-height: var(--touch-min);
+  }
+
+  /* Insigne care sunt legături (contoare de stare): țintă tactilă întreagă */
+  .badge-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch-min);
+    padding: 0 var(--sp-3);
+  }
+}
+
+/* Sub 768 px: lista de produse ține filtrele secundare ascunse până la „Sortare și filtre” */
+@media (max-width: 767.98px) {
+  .filter-extra {
+    display: none;
+  }
+
+  .filters-open .filter-extra {
+    display: block;
+  }
+}
+
+/* Telefon (până la 640 px): dashboard-ul devine compact */
+@media (max-width: 640px) {
+  .hero-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sp-2);
+  }
+
+  .metric-tile {
+    min-height: 84px;
+    padding: var(--sp-2) var(--sp-3);
+    border-radius: var(--radius-md);
+  }
+
+  .metric-tile strong {
+    font-size: var(--fs-xl);
+  }
+
+  .hero-actions {
+    gap: var(--sp-2);
+  }
+
+  .hero-actions .btn {
+    flex: 1 1 calc(50% - var(--sp-2));
+  }
+}
+
+/* Telefon în portret */
+@media (max-width: 575.98px) {
+  .url-link {
+    max-width: calc(100vw - 9rem);
+  }
+
+  /* Setări: valorile nu mai sunt strivite lângă etichete (settings.css se încarcă după acest fișier: selectori mai specifici) */
+  .settings-shell .settings-kv {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px 0;
+  }
+
+  .settings-shell .settings-kv dd {
+    margin-bottom: var(--sp-2);
+    overflow-wrap: anywhere;
+  }
+
+  .notification-copy {
+    flex: 1 1 12rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}

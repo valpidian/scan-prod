@@ -25,13 +25,13 @@
 </div>
 
 {# ── Bara de urgenta: vizibila pe orice tab cand un job ruleaza ── #}
-<div id="emergency-stop-bar" class="alert alert-danger d-flex align-items-center gap-3 mb-3 py-2 d-none">
+<div id="emergency-stop-bar" class="alert alert-danger job-bar d-flex align-items-center gap-3 mb-3 py-2 d-none">
   <div class="spinner-border spinner-border-sm text-danger flex-shrink-0" role="status"></div>
   <div class="flex-grow-1 small">
     <strong>Job scraping in executie</strong>
     <span id="emergency-counter" class="ms-2 text-muted"></span>
   </div>
-  <div class="progress flex-shrink-0" style="width:120px;height:6px;">
+  <div class="progress flex-shrink-0 job-bar-progress">
     <div id="progress-bar-emergency" class="progress-bar bg-danger progress-bar-striped progress-bar-animated" style="width:0%"></div>
   </div>
   <button type="button" class="btn btn-danger btn-sm btn-pill flex-shrink-0 fw-bold"
@@ -44,7 +44,7 @@
   </button>
 </div>
 
-<ul class="nav nav-tabs mb-0" id="scrapeTabs" role="tablist">
+<ul class="nav nav-tabs tabs-scroll mb-0" id="scrapeTabs" role="tablist">
   <li class="nav-item">
     <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-sitemap" type="button">
       <i class="fas fa-sitemap me-1"></i>1. Sitemap
@@ -187,8 +187,8 @@
     {% if stats.total == 0 %}
       <div class="alert alert-warning mb-0">Nu exista URL-uri. Mergi la tab-ul <strong>Sitemap</strong> si analizeaza mai intai.</div>
     {% else %}
-      <div class="d-flex align-items-center justify-content-between mb-2">
-        <div class="d-flex gap-2 align-items-center">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+        <div class="d-flex flex-wrap gap-2 align-items-center">
           <select id="filter-status" class="form-select form-select-sm" style="width:130px;" onchange="loadUrls(1)">
             <option value="">Toate ({{ stats.total }})</option>
             <option value="pending">Pending ({{ stats.pending }})</option>
@@ -226,10 +226,11 @@
           <i class="fas fa-sync"></i>
         </button>
       </div>
-      <table class="table table-sm table-hover mb-0">
+      <div class="table-responsive">
+      <table class="table table-sm table-hover table-cards mb-0">
         <thead class="table-light">
           <tr>
-            <th style="width:36px;">
+            <th style="width:36px;" data-label="Selecteaza">
               <input type="checkbox" class="form-check-input" id="urls-select-all" title="Selecteaza toate URL-urile de pe pagina">
             </th>
             <th style="width:40px;">#</th>
@@ -243,6 +244,7 @@
           <tr><td colspan="6" class="text-center text-muted py-3"><span class="spinner-border spinner-border-sm"></span></td></tr>
         </tbody>
       </table>
+      </div>
       <div id="urls-pagination" class="d-flex justify-content-between align-items-center pt-2 border-top small text-muted mt-1"></div>
     {% endif %}
   </div>
@@ -275,7 +277,8 @@
       <input type="hidden" name="respect_robots" value="{{ '1' if config and config.respect_robots else '0' }}">
       <input type="hidden" name="user_agent" value="{{ config.user_agent or '' if config else '' }}">
       <input type="hidden" name="block_resources" value="{{ '1' if not config or config.block_resources else '0' }}">
-      <table class="table table-sm mb-3" style="max-width:700px;">
+      <div class="table-responsive">
+      <table class="table table-sm table-cards mb-3" style="max-width:700px;">
         <thead class="table-light">
           <tr><th style="width:140px;">Camp</th><th>Selector CSS</th><th style="width:50px;"></th></tr>
         </thead>
@@ -294,13 +297,13 @@
               <strong>{{ label }}</strong>
               {% if required %}<span class="badge bg-danger ms-1" style="font-size:.6rem;">req</span>{% endif %}
             </td>
-            <td>
+            <td class="cell-stack">
               <input type="text" name="{{ name }}" id="{{ name }}"
                      class="form-control form-control-sm selector-input"
                      data-field="{{ name }}" value="{{ val or '' }}"
                      placeholder="{{ 'gol = automat din breadcrumb (calea categoriei)' if name == 'sel_categorie' else 'ex: h1.product-title' }}">
             </td>
-            <td>
+            <td class="cell-actions">
               <button type="button" class="btn btn-outline-secondary btn-sm btn-pill"
                       onclick="testSingleSelector('{{ name }}')" title="Test">
                 <i class="fas fa-vial"></i>
@@ -310,6 +313,7 @@
           {% endfor %}
         </tbody>
       </table>
+      </div>
       <button type="submit" class="btn btn-primary btn-pill">
         <i class="fas fa-save me-1"></i>Salveaza selectori
       </button>
@@ -595,8 +599,7 @@
         </div>
       </div>
       <div id="progress-log"
-           class="border rounded p-2 bg-dark text-light"
-           style="height:420px;overflow-y:auto;font-size:0.78rem;font-family:monospace;line-height:1.6;">
+           class="border rounded p-2 bg-dark text-light job-log">
       </div>
     </div>
 
@@ -947,25 +950,25 @@ function loadUrls(page) {
         <td class="text-center">
           <input type="checkbox" class="form-check-input url-row-checkbox" data-url-id="${u.id}">
         </td>
-        <td class="text-muted small">${(urlsCurrentPage-1)*urlsPerPage+i+1}</td>
-        <td>
+        <td class="text-muted small cell-secondary">${(urlsCurrentPage-1)*urlsPerPage+i+1}</td>
+        <td class="cell-stack">
           <div class="d-flex align-items-center gap-1">
-            <a href="${u.url}" target="_blank" class="small text-truncate" style="max-width:340px;" title="${u.url}">${u.url}</a>
+            <a href="${escHtml(u.url)}" target="_blank" rel="noopener noreferrer" class="small text-truncate url-link" title="${escHtml(u.url)}">${escHtml(u.url)}</a>
             <button type="button" class="btn btn-outline-secondary btn-sm btn-pill flex-shrink-0 copy-btn"
                     style="padding:1px 6px;font-size:.7rem;"
-                    data-url="${u.url}" onclick="copyUrl(this)" title="Copiaza URL">
+                    data-url="${escHtml(u.url)}" onclick="copyUrl(this)" title="Copiaza URL">
               <i class="fas fa-copy"></i>
             </button>
           </div>
-          ${u.error_msg ? `<small class="text-danger">${u.error_msg}</small>` : ''}
+          ${u.error_msg ? `<small class="text-danger">${escHtml(u.error_msg)}</small>` : ''}
         </td>
         <td>${badge[u.status] || u.status}</td>
-        <td class="small">
+        <td class="small cell-secondary">
           ${u.product_title
-            ? `<span class="text-success">${u.product_title.substring(0,45)}</span><br><code class="text-muted" style="font-size:.68rem;">${u.product_sku||''}</code>`
+            ? `<span class="text-success">${escHtml(u.product_title.substring(0,45))}</span><br><code class="text-muted" style="font-size:.68rem;">${escHtml(u.product_sku||'')}</code>`
             : '<span class="text-muted">&mdash;</span>'}
         </td>
-        <td class="small text-muted">${u.scraped_at ? u.scraped_at.substring(0,16).replace('T',' ') : '&mdash;'}</td>
+        <td class="small text-muted cell-secondary">${u.scraped_at ? u.scraped_at.substring(0,16).replace('T',' ') : '&mdash;'}</td>
       </tr>`).join('');
 
     const end = Math.min(urlsCurrentPage * urlsPerPage, data.total);
@@ -1030,25 +1033,25 @@ function loadMoreUrls() {
         <td class="text-center">
           <input type="checkbox" class="form-check-input url-row-checkbox" data-url-id="${u.id}">
         </td>
-        <td class="text-muted small">${startIndex+i+1}</td>
-        <td>
+        <td class="text-muted small cell-secondary">${startIndex+i+1}</td>
+        <td class="cell-stack">
           <div class="d-flex align-items-center gap-1">
-            <a href="${u.url}" target="_blank" class="small text-truncate" style="max-width:340px;" title="${u.url}">${u.url}</a>
+            <a href="${escHtml(u.url)}" target="_blank" rel="noopener noreferrer" class="small text-truncate url-link" title="${escHtml(u.url)}">${escHtml(u.url)}</a>
             <button type="button" class="btn btn-outline-secondary btn-sm btn-pill flex-shrink-0 copy-btn"
                     style="padding:1px 6px;font-size:.7rem;"
-                    data-url="${u.url}" onclick="copyUrl(this)" title="Copiaza URL">
+                    data-url="${escHtml(u.url)}" onclick="copyUrl(this)" title="Copiaza URL">
               <i class="fas fa-copy"></i>
             </button>
           </div>
-          ${u.error_msg ? `<small class="text-danger">${u.error_msg}</small>` : ''}
+          ${u.error_msg ? `<small class="text-danger">${escHtml(u.error_msg)}</small>` : ''}
         </td>
         <td>${badge[u.status] || u.status}</td>
-        <td class="small">
+        <td class="small cell-secondary">
           ${u.product_title
-            ? `<span class="text-success">${u.product_title.substring(0,45)}</span><br><code class="text-muted" style="font-size:.68rem;">${u.product_sku||''}</code>`
+            ? `<span class="text-success">${escHtml(u.product_title.substring(0,45))}</span><br><code class="text-muted" style="font-size:.68rem;">${escHtml(u.product_sku||'')}</code>`
             : '<span class="text-muted">&mdash;</span>'}
         </td>
-        <td class="small text-muted">${u.scraped_at ? u.scraped_at.substring(0,16).replace('T',' ') : '&mdash;'}</td>
+        <td class="small text-muted cell-secondary">${u.scraped_at ? u.scraped_at.substring(0,16).replace('T',' ') : '&mdash;'}</td>
       </tr>`).join('');
 
     tbody.insertAdjacentHTML('beforeend', html);
@@ -1611,6 +1614,17 @@ function openStream() {
   };
 }
 
+// ── Revenirea în prim-plan (telefon/tabletă) ───────────────────────────────
+// Sistemul de operare poate închide conexiunea cât aplicația e în fundal. La întoarcere, dacă jobul rulează și
+// fluxul e închis (și nu rulează deja interogarea periodică), se redeschide; starea reală e oricum pe server.
+document.addEventListener('visibilitychange', function() {
+  if (document.visibilityState !== 'visible') return;
+  const running = document.getElementById('ctrl-running');
+  if (!running || running.classList.contains('d-none')) return;
+  const closed = !_eventSource || _eventSource.readyState === 2;
+  if (closed && !_pollInterval) openStream();
+});
+
 // ── APPEND LOG LINE ────────────────────────────────────────────────────────
 function appendLog(p) {
   const log = document.getElementById('progress-log');
@@ -1638,7 +1652,7 @@ function appendLog(p) {
 }
 
 function escHtml(s) {
-  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
 
 function now() {
@@ -1746,13 +1760,13 @@ function loadJobHistory() {
     }
     let rows = jobs.map(j => `
       <tr id="job-row-${j.job_id}">
-        <td class="font-monospace small text-muted">${j.job_id || '&mdash;'}</td>
-        <td class="small">${j.started || '&mdash;'}</td>
+        <td class="font-monospace small text-muted cell-secondary">${escHtml(j.job_id) || '&mdash;'}</td>
+        <td class="small">${escHtml(j.started) || '&mdash;'}</td>
         <td class="text-center"><span class="badge bg-secondary">${j.entries}</span></td>
         <td class="text-center"><span class="badge bg-success">${j.ok}</span></td>
         <td class="text-center"><span class="badge ${j.errors > 0 ? 'bg-danger' : 'bg-light text-muted border'}">${j.errors}</span></td>
-        <td>
-          <div class="d-flex gap-1">
+        <td class="cell-actions">
+          <div class="d-flex flex-wrap gap-1">
             <button type="button" class="btn btn-sm btn-soft btn-pill py-0 px-2"
                     onclick="showJobLog('${j.job_id}')" title="Vezi log">
               <i class="fas fa-terminal" style="font-size:.7rem;"></i>
@@ -1766,7 +1780,7 @@ function loadJobHistory() {
       </tr>`).join('');
 
     body.innerHTML = `
-      <table class="table table-sm table-hover mb-0">
+      <table class="table table-sm table-hover table-cards mb-0">
         <thead class="table-light">
           <tr>
             <th>Job ID</th>

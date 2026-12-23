@@ -67,7 +67,7 @@
     <small class="text-muted">Regulile sistem (★) nu pot fi sterse</small>
   </div>
   <div class="table-responsive">
-    <table class="table table-sm table-hover mb-0">
+    <table class="table table-sm table-hover table-cards mb-0">
       <thead class="table-light">
         <tr>
           <th style="width:40px;">Activ</th>
@@ -96,21 +96,21 @@
           </td>
           <td><code class="small">{{ rule.rule_type }}</code></td>
           <td>
-            <span class="badge rounded-pill bg-primary" id="weight-badge-{{ rule.id }}"
+            <span class="badge badge-link rounded-pill bg-primary" id="weight-badge-{{ rule.id }}"
                   style="font-size:.75rem; cursor:pointer;"
                   onclick="editWeight({{ rule.id }}, {{ rule.weight }})">
               {{ '%.2f'|format(rule.weight) }}
             </span>
           </td>
-          <td>
+          <td class="cell-secondary">
             {% if rule.params %}
               <code class="small text-muted">{{ rule.params }}</code>
             {% else %}
               <span class="text-muted small">—</span>
             {% endif %}
           </td>
-          <td><small class="text-muted">{{ rule.description or '—' }}</small></td>
-          <td class="text-end">
+          <td class="cell-secondary"><small class="text-muted">{{ rule.description or '—' }}</small></td>
+          <td class="text-end cell-actions">
             {% if not rule.is_system %}
             <button class="btn btn-xs btn-outline-danger py-0 px-1"
                     onclick="deleteRule({{ rule.id }}, '{{ rule.name | e }}')">

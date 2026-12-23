@@ -61,7 +61,7 @@
   </div>
   <div class="card-body d-flex flex-wrap gap-3 align-items-center">
     {% for status in ['de revizuit', 'propus', 'posibil existent', 'sub prag', 'existent', 'conflict', 'aprobat', 'respins'] %}
-      <a class="badge bg-light text-dark text-decoration-none" href="{{ url_for('catalog.review', status=status) }}">{{ status }}: {{ d.candidate_counts.get(status, 0) }}</a>
+      <a class="badge badge-link bg-light text-dark text-decoration-none" href="{{ url_for('catalog.review', status=status) }}">{{ status }}: {{ d.candidate_counts.get(status, 0) }}</a>
     {% endfor %}
     <form method="post" action="{{ url_for('catalog.candidates_rebuild') }}" class="ms-auto">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -80,7 +80,7 @@
     <span class="small text-muted">{{ d.total_sightings }} apariții</span>
   </div>
   <div class="table-responsive">
-    <table class="table table-hover mb-0">
+    <table class="table table-hover table-cards mb-0">
       <thead><tr><th>Categorie proprie</th><th>Brand</th><th class="text-end">Apariții</th><th class="text-end">Site-uri</th><th class="text-end">Coduri de model</th><th>Ultima apariție</th></tr></thead>
       <tbody>
         {% for row in d.summary %}
@@ -89,7 +89,7 @@
           <td><strong>{{ row.brand.name if row.brand else '—' }}</strong></td>
           <td class="text-end">{{ row.sightings }}</td>
           <td class="text-end">{{ row.sites }}</td>
-          <td class="text-end">{{ row.models }}</td>
+          <td class="text-end cell-secondary">{{ row.models }}</td>
           <td class="small">{{ row.last_seen.strftime('%Y-%m-%d %H:%M') if row.last_seen else '—' }}</td>
         </tr>
         {% else %}
@@ -103,7 +103,7 @@
 <section class="card mb-4" id="rulari">
   <div class="card-header">Rulări</div>
   <div class="table-responsive">
-    <table class="table table-sm mb-0">
+    <table class="table table-sm table-cards mb-0">
       <thead><tr><th>#</th><th>Stare</th><th>Categorie</th><th>Pornită</th><th class="text-end">Pagini</th><th class="text-end">URL-uri</th><th class="text-end">Citite</th><th class="text-end">Păstrate</th><th class="text-end" title="brand necunoscut / pereche inactivă / robots.txt">Sărite</th><th class="text-end">Erori</th></tr></thead>
       <tbody>
         {% for run in d.runs %}
@@ -113,10 +113,10 @@
           <td class="small">{{ run.category.path if run.category else 'toate' }}</td>
           <td class="small">{{ run.started_at.strftime('%Y-%m-%d %H:%M') }}{% if run.started_by %} · {{ run.started_by }}{% endif %}</td>
           <td class="text-end">{{ run.pages_done }} / {{ run.pages_total }}</td>
-          <td class="text-end">{{ run.urls_found }}</td>
-          <td class="text-end">{{ run.products_scraped }}</td>
+          <td class="text-end cell-secondary">{{ run.urls_found }}</td>
+          <td class="text-end cell-secondary">{{ run.products_scraped }}</td>
           <td class="text-end">{{ run.sightings_kept }}</td>
-          <td class="text-end small">{{ run.skipped_brand }} / {{ run.skipped_matrix }} / {{ run.skipped_robots }}</td>
+          <td class="text-end small cell-secondary">{{ run.skipped_brand }} / {{ run.skipped_matrix }} / {{ run.skipped_robots }}</td>
           <td class="text-end">{% if run.errors %}<span title="{{ run.error_summary or '' }}">{{ run.errors }}</span>{% else %}0{% endif %}</td>
         </tr>
         {% else %}

@@ -1,6 +1,6 @@
 <div class="card mb-3">
   <div class="card-body py-3">
-    <form method="get" id="filter-form" class="row g-2 align-items-end">
+    <form method="get" id="filter-form" class="row g-2 align-items-end{% if filters.ai_status %} filters-open{% endif %}">
       <div class="col-md-2">
         <label class="form-label mb-1 small fw-bold">Competitor</label>
         <select class="form-select form-select-sm" name="competitor" onchange="this.form.submit()">
@@ -17,7 +17,7 @@
         <input class="form-control form-control-sm" id="input-q" name="q"
                value="{{ filters.q }}" placeholder="SKU, titlu, brand..." autocomplete="off">
       </div>
-      <div class="col-md-2">
+      <div class="col-md-2 filter-extra">
         <label class="form-label mb-1 small fw-bold">Sortare</label>
         <select class="form-select form-select-sm" name="sort" onchange="this.form.submit()">
           <option value="title"        {% if filters.sort=='title'        %}selected{% endif %}>Titlu</option>
@@ -31,14 +31,14 @@
           <option value="pret_preluat_sursa" {% if filters.sort=='pret_preluat_sursa' %}selected{% endif %}>Sursa pret</option>
         </select>
       </div>
-      <div class="col-md-1">
+      <div class="col-md-1 filter-extra">
         <label class="form-label mb-1 small fw-bold">Directie</label>
         <select class="form-select form-select-sm" name="direction" onchange="this.form.submit()">
           <option value="asc"  {% if filters.direction=='asc'  %}selected{% endif %}>Asc</option>
           <option value="desc" {% if filters.direction=='desc' %}selected{% endif %}>Desc</option>
         </select>
       </div>
-      <div class="col-md-2">
+      <div class="col-md-2 filter-extra">
         <label class="form-label mb-1 small fw-bold">Produse / pagina</label>
         <select class="form-select form-select-sm" name="per_page" onchange="this.form.submit()">
           {% for n in allowed_per_page %}
@@ -47,7 +47,7 @@
           <option value="0" {% if per_page == 0 %}selected{% endif %}>Toate</option>
         </select>
       </div>
-      <div class="col-md-2">
+      <div class="col-md-2 filter-extra">
         <label class="form-label mb-1 small fw-bold">Status AI</label>
         <select class="form-select form-select-sm" name="ai_status" onchange="this.form.submit()">
           <option value="">Toate</option>
@@ -56,9 +56,13 @@
           <option value="confirmate"  {% if filters.ai_status=='confirmate'  %}selected{% endif %}>Confirmate</option>
         </select>
       </div>
-      <div class="col-md-2 d-flex gap-2 align-items-end">
+      <div class="col-md-2 d-flex flex-wrap gap-2 align-items-end">
         <button class="btn btn-primary btn-pill btn-sm" type="submit">Aplica</button>
         <a class="btn btn-soft btn-pill btn-sm" href="{{ url_for('products.list_view') }}">Reset</a>
+        <button class="btn btn-soft btn-pill btn-sm d-md-none" type="button" aria-expanded="{{ 'true' if filters.ai_status else 'false' }}"
+                onclick="var f=this.form;var o=f.classList.toggle('filters-open');this.setAttribute('aria-expanded',o?'true':'false');">
+          <i class="fas fa-sliders-h me-1"></i>Sortare si filtre
+        </button>
       </div>
     </form>
   </div>
