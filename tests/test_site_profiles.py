@@ -324,5 +324,18 @@ class ProfileMcpTests(ProfileDbTestBase):
         self.assertEqual(stored.created_by, "mcp:Optimizator")
 
 
+class JsonLdGraphTests(unittest.TestCase):
+    def test_product_inside_graph_is_read(self):
+        from app.services.web_scraping_service import parse_product_html
+        html = ('<html><head><script type="application/ld+json">{"@context":"https://schema.org","@graph":['
+                '{"@type":"Product","name":"Separator 250A","sku":"112802","gtin13":"8592765128027",'
+                '"brand":{"@type":"Brand","name":"Noark"},"offers":{"@type":"Offer","price":"962.72"}}]}'
+                '</script></head><body></body></html>')
+        fields = ("title", "pret", "sku", "brand")
+        result = parse_product_html(html, "https://site.ro/p", {f: f"jsonld:{f}" for f in fields})
+        self.assertEqual([result[f] for f in fields], ["Separator 250A", 962.72, "112802", "Noark"])
+        self.assertEqual(result["gtin"], "8592765128027")
+
+
 if __name__ == "__main__":
     unittest.main()

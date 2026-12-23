@@ -5,7 +5,9 @@ Extinde matching_service.py cu suport pentru MatchingRule.
 import re
 from difflib import SequenceMatcher
 
-from app.services.matching_service import extract_model, normalize_sku
+from app.services.matching_service import (
+    DIFFERENT_ARTICLE_CAP, different_article_codes, extract_model, normalize_sku,
+)
 
 
 _NON_ALNUM_RE = re.compile(r"[^A-Z0-9]+")
@@ -145,6 +147,12 @@ def score_pair_with_rules(source, candidate, rules: list) -> tuple[float, dict]:
                 bonus = r.weight
                 score = min(score + bonus, 1.0)
                 breakdown[f"Pret ±{diff_pct:.1f}% (+bonus)"] = bonus
+
+    # ── 8. Alt cod de articol al aceluiași producător = alt produs ─────────────
+    codes = different_article_codes(source, candidate)
+    if codes and score > DIFFERENT_ARTICLE_CAP:
+        score = DIFFERENT_ARTICLE_CAP
+        breakdown[f"Cod de articol diferit ({codes[0]} ≠ {codes[1]})"] = DIFFERENT_ARTICLE_CAP
 
     return round(score, 3), breakdown
 

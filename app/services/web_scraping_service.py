@@ -106,6 +106,8 @@ def _get_with_retry(url, timeout=15, max_retries=2, retry_delay=5.0, user_agent=
                     time.sleep(retry_delay)
                     continue
                 return None, duration_ms, last_error
+            if resp.status_code in (404, 410):  # pagină dispărută: a doua cerere nu schimbă nimic
+                return None, duration_ms, f"{resp.status_code} Pagina nu mai există"
             resp.raise_for_status()
             return resp, duration_ms, None
         except requests.exceptions.Timeout:
@@ -827,6 +829,17 @@ def _structured_brand_text(value):
     return text[:120]
 
 
+def _flatten_graph(items):
+    """Elementele JSON-LD, inclusiv cele grupate în „@graph” (Rank Math, Yoast, multe magazine)."""
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        yield item
+        graph = item.get("@graph")
+        if isinstance(graph, list):
+            yield from _flatten_graph(graph)
+
+
 def _extract_structured(html, base_url):
     """
     Extrage campuri produs din JSON-LD / microdata / OpenGraph cu extruct.
@@ -846,7 +859,7 @@ def _extract_structured(html, base_url):
         return found
 
     for syntax in ("json-ld", "microdata"):
-        for item in data.get(syntax, []):
+        for item in _flatten_graph(data.get(syntax, [])):
             typ = item.get("@type", "")
             if isinstance(typ, list):
                 typ = " ".join(typ)

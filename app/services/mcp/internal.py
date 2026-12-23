@@ -50,6 +50,10 @@ class InternalClient:
             self._csrf = match.group(1) if match else ""
         return self._csrf or None
 
+    def _origin(self) -> str:
+        scheme = self.app.config.get("PREFERRED_URL_SCHEME") or "http"
+        return f"{scheme}://{self.app.config.get('SERVER_NAME') or 'localhost'}/"
+
     def _raw(self, method, path, **kwargs):
         # `g` e comun cu cererea MCP exterioară: utilizatorul memorat se golește și se reface după.
         saved = g.pop("current_user", _MISSING)
@@ -75,6 +79,8 @@ class InternalClient:
             token = self._csrf_token()
             if token:
                 headers["X-CSRFToken"] = token
+            # Pe HTTPS (PREFERRED_URL_SCHEME), protecția CSRF cere și un Referer de pe aceeași gazdă.
+            headers["Referer"] = self._origin()
         response = self._raw(method, path, json=json, data=form, query_string=query, headers=headers,
                              follow_redirects=follow_redirects)
         result = {"status": response.status_code, "path": response.request.path,

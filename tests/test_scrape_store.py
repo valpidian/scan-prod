@@ -295,6 +295,46 @@ class JobTests(ScrapeTestBase):
             messages = [log.message for log in ScrapingLog.query.all()]
         self.assertTrue(any("pastrat 80.00 lei" in (m or "") for m in messages), messages)
 
+    def test_job_stops_after_too_many_errors_in_a_row(self):
+        self.configure()
+        for number in range(6):
+            self.add_url(f"p/{number}")
+        failed = page(title=None, error="HTTP 403 Forbidden", duration_ms=1)
+        with mock.patch.object(scraping_routes, "MAX_CONSECUTIVE_ERRORS", 3):
+            status = self.run_job(lambda url, *a, **k: failed)
+        self.assertEqual(status["status"], "error")
+        self.assertIn("Oprit de siguranță", status["error"])
+        with self.app.app_context():
+            states = [u.status for u in ScrapingUrl.query.order_by(ScrapingUrl.id)]
+        self.assertEqual(states, ["error"] * 3 + ["pending"] * 3)
+
+    def test_missing_pages_do_not_stop_the_job(self):
+        self.configure()
+        for number in range(5):
+            self.add_url(f"p/{number}")
+        gone = page(title=None, error="404 Pagina nu mai există", duration_ms=1)
+        with mock.patch.object(scraping_routes, "MAX_CONSECUTIVE_ERRORS", 3):
+            status = self.run_job(lambda url, *a, **k: gone)
+        self.assertEqual(status["status"], "done")
+        self.assertEqual(status["stats"]["errors"], 5)
+
+    def test_job_does_not_keep_all_urls_in_the_session(self):
+        self.configure()
+        ids = [self.add_url(f"p/{number}") for number in range(30)]
+        loaded = []
+
+        def scrape(url, *a, **k):
+            loaded.append(len(db.session.identity_map))
+            if len(loaded) == 1:  # un URL șters în timpul job-ului este sărit
+                db.session.execute(db.delete(ScrapingUrl).where(ScrapingUrl.id == ids[-1]))
+                db.session.commit()
+            return page(sku=f"IBO-{len(loaded)}")
+
+        status = self.run_job(scrape)
+        self.assertEqual(status["status"], "done")
+        self.assertEqual(status["stats"]["inserted"], 29)
+        self.assertLess(max(loaded), 10)
+
     def test_a_crash_shows_only_the_error_type_everywhere(self):
         self.configure()
         self.add_url("p/1")

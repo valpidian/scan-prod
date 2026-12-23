@@ -21,6 +21,8 @@ bp = Blueprint("scraping", __name__)
 # Cache in-memory pentru viteza (progress entries, stop flag)
 # Persista in ScrapingJob pentru supravietuire la restart
 _jobs = {}  # code -> {status, progress, stats, job_id, stop_requested}
+# După atâtea erori la rând, jobul se oprește singur (nu insistă pe un site care ne refuză).
+MAX_CONSECUTIVE_ERRORS = 30
 _category_crawl_progress = {}  # code -> progress info for category discovery
 _logger = get_named_logger("app")
 
@@ -772,26 +774,29 @@ def start_job(code):
                 user_agent  = _user_agent
 
                 _statuses = ["pending"] + (["error"] if include_errors else [])
-                pending_urls = ScrapingUrl.query.filter_by(
-                    competitor_code=code
-                ).filter(
-                    ScrapingUrl.status.in_(_statuses)
-                ).order_by(ScrapingUrl.id.asc()).all()
+                # Doar ID-urile: mii de obiecte ținute în sesiune ar fi expirate la fiecare commit
+                # și ar încetini fiecare pagină. URL-ul se încarcă pe rând, în buclă.
+                pending_ids = [url_id for (url_id,) in db.session.query(ScrapingUrl.id).filter(
+                    ScrapingUrl.competitor_code == code,
+                    ScrapingUrl.status.in_(_statuses),
+                ).order_by(ScrapingUrl.id.asc())]
 
                 if random_order:
                     import random as _random
-                    _random.shuffle(pending_urls)
+                    _random.shuffle(pending_ids)
 
                 # Session HTTP persistenta — refoloseste TCP + pastreaza cookies
                 block_res = _block_res
                 job_session = make_session(
                     user_agent=user_agent,
-                    base_url=pending_urls[0].url if pending_urls else None,
+                    base_url=db.session.get(ScrapingUrl, pending_ids[0]).url if pending_ids else None,
                     block_resources=block_res,
                 )
 
-                total = len(pending_urls)
+                total = len(pending_ids)
                 inserted = updated = errors = 0
+                failures = 0  # erori la rând
+                blocked = False
                 import_ts = datetime.utcnow()
                 brand_context = _brand_context(code)
                 touched_ids = []
@@ -805,7 +810,7 @@ def start_job(code):
                 from app.services.web_scraping_service import _is_page_url
                 from urllib.parse import urlparse
 
-                for idx, su in enumerate(pending_urls, 1):
+                for idx, url_id in enumerate(pending_ids, 1):
                     if _stopped():
                         _jobs[code]["status"] = "stopped"
                         log("done", f"Oprit manual la {idx-1}/{total}. {inserted} inserate, {updated} actualizate, {errors} erori.")
@@ -817,6 +822,10 @@ def start_job(code):
                             db_job.updated = updated; db_job.errors = errors
                             db.session.commit()
                         return
+
+                    su = db.session.get(ScrapingUrl, url_id)
+                    if su is None:  # șters între timp
+                        continue
 
                     # Sari peste URL-uri de imagini/media ramase accidental in BD
                     if not _is_page_url(su.url):
@@ -843,9 +852,16 @@ def start_job(code):
                         errors += 1
                         db.session.commit()
                         log("error", f"[{idx}/{total}] {err_short} | {url_path}", url=su.url, duration_ms=dur, current=idx, total=total)
+                        # O pagină dispărută (404/410) e normală; altfel, multe erori la rând = blocaj sau selectori greșiți.
+                        if not err_short.startswith(("404 ", "410 ")):
+                            failures += 1
+                        if failures >= MAX_CONSECUTIVE_ERRORS:
+                            blocked = True
+                            break
                         _sleep_interruptible(delay, randomize)
                         continue
 
+                    failures = 0
                     stored = store_scrape_result(code, su, result, import_ts)
                     action = stored["action"]
                     if stored["action"] == "inserat":
@@ -874,18 +890,26 @@ def start_job(code):
                 stats = {"total": total, "inserted": inserted, "updated": updated, "errors": errors,
                          "brand_fixed": brand_fixed}
                 _jobs[code]["stats"] = stats
-                _jobs[code]["status"] = "done"
-                log("done", f"Finalizat: {inserted} inserate, {updated} actualizate, {errors} erori din {total}")
+                final = "error" if blocked else "done"
+                summary = f"{inserted} inserate, {updated} actualizate, {errors} erori din {total}"
+                if blocked:
+                    message = (f"Oprit de siguranță după {failures} erori la rând (site blocat, indisponibil sau "
+                               "selectori greșiți). Paginile rămase sunt în așteptare.")
+                    _jobs[code]["error"] = message
+                    log("error", f"{message} {summary}")
+                else:
+                    log("done", f"Finalizat: {summary}")
+                _jobs[code]["status"] = final
                 db_job = ScrapingJob.get_by_job_id(job_id)
                 if db_job:
-                    db_job.status = "done"; db_job.finished_at = datetime.utcnow()
+                    db_job.status = final; db_job.finished_at = datetime.utcnow()
                     db_job.total = total; db_job.inserted = inserted
                     db_job.updated = updated; db_job.errors = errors
                     db.session.commit()
                 create_notification(
-                    "Scraping finalizat",
+                    "Scraping oprit de siguranță" if blocked else "Scraping finalizat",
                     f"{code}: {inserted} inserate, {updated} actualizate, {errors} erori.",
-                    "success",
+                    "warning" if blocked else "success",
                 )
             except Exception as exc:
                 _logger.error("Scraping job crashed. code=%s error=%s", code, type(exc).__name__)

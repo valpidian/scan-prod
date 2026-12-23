@@ -470,6 +470,22 @@ class McpWithCsrfTests(McpTestBase):
         self.assertNotIn("CSRF", " ".join(rebuilt["page"]["messages"]))
 
 
+class HttpsConfig(CsrfEnabledConfig):
+    # Ca pe serverul web: PUBLIC_URL https, cookie Secure.
+    PREFERRED_URL_SCHEME = "https"
+    SESSION_COOKIE_SECURE = True
+
+
+class McpOverHttpsTests(McpTestBase):
+    config = HttpsConfig
+
+    def test_internal_post_passes_the_https_referrer_check(self):
+        token = self._enable()
+        result = self._call(token, "app_request", {"method": "POST", "path": "/catalog/rebuild"})
+        self.assertFalse(result["isError"], result)
+        self.assertEqual(result["structuredContent"]["status"], 200)
+
+
 class SettingsPageTests(McpTestBase):
     def test_all_pages_render(self):
         self._login(self.admin)

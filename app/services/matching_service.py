@@ -63,6 +63,36 @@ def normalize_sku(sku: str) -> str:
     return s
 
 
+# Codul de articol al producătorului la finalul SKU-ului: „107282” sau „EX9EM-3P-80A-107285”.
+_ARTICLE_RE = re.compile(r"(?:^|[-_/\s])(\d{5,})$")
+# Scorul maxim când codurile de articol arată că sunt produse diferite (sub pragul „probabil”).
+DIFFERENT_ARTICLE_CAP = 0.50
+
+
+def _article_code(product) -> str:
+    match = _ARTICLE_RE.search((product.sku or "").strip())
+    return match.group(1) if match else ""
+
+
+def different_article_codes(source, candidate) -> tuple[str, str] | None:
+    """Perechea de coduri când cele două produse sunt sigur articole diferite ale aceluiași producător.
+
+    Doar la aceeași marcă, coduri de aceeași lungime și când cel puțin un magazin scrie codul în titlu
+    (deci e codul producătorului, nu un cod intern al magazinului).
+    """
+    brand = (source.brand or "").upper().strip()
+    if not brand or brand != (candidate.brand or "").upper().strip():
+        return None
+    ours, theirs = _article_code(source), _article_code(candidate)
+    if not ours or not theirs or ours == theirs or len(ours) != len(theirs):
+        return None
+    if ours in (candidate.title or "") or theirs in (source.title or ""):
+        return None
+    if ours not in (source.title or "") and theirs not in (candidate.title or ""):
+        return None
+    return ours, theirs
+
+
 # ── Scoring ───────────────────────────────────────────────────────────────────
 
 @dataclass
@@ -134,6 +164,11 @@ def score_pair(source, candidate, cfg=None) -> MatchScore:
     if src_cat and cnd_cat and src_cat == cnd_cat:
         score = min(score + cat_bonus, 1.0)
         reasons.append(f"Categorie: {src_cat}")
+
+    codes = different_article_codes(source, candidate)
+    if codes and score > DIFFERENT_ARTICLE_CAP:
+        score = DIFFERENT_ARTICLE_CAP
+        reasons.append(f"Cod de articol diferit: {codes[0]} ≠ {codes[1]}")
 
     return MatchScore(
         product_id=candidate.id,
