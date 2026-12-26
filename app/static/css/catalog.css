@@ -1,0 +1,25 @@
+/* Branduri și categorii: tabele cu aceeași densitate, text aliniat pe verticală și antete care nu se rup. */
+.catalog-page .table > :not(caption) > * > * {
+  padding: 0.55rem 0.75rem;
+  vertical-align: middle;
+}
+
+.catalog-page .table thead th {
+  white-space: nowrap;
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+}
+
+.catalog-page .table .cell-actions .btn {
+  white-space: nowrap;
+}
+
+.catalog-page .card-header {
+  padding: 0.75rem 1rem;
+}
+
+.catalog-page .card-header > :last-child:not(:first-child) {
+  font-weight: 400;
+  color: var(--text-muted, #566072);
+  font-size: 0.85rem;
+}

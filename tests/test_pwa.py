@@ -195,7 +195,7 @@ console.log(JSON.stringify(out));
     # --- acces ----------------------------------------------------------------------------------------------------
 
     def test_only_the_three_exact_paths_are_public(self):
-        for path in ("/manifest.webmanifest", "/sw.js", "/offline"):
+        for path in ("/manifest.webmanifest", "/sw.js", "/offline", "/favicon.ico"):
             self.assertEqual(self.anonymous.get(path).status_code, 200, path)
         for path in ("/offline/x", "/offline2", "/sw.js.map", "/manifest.webmanifest/x", "/products/", "/"):
             response = self.anonymous.get(path)
@@ -204,7 +204,7 @@ console.log(JSON.stringify(out));
 
     def test_the_public_paths_are_the_only_addition_to_the_open_list(self):
         from app.utils.auth import OPEN_EXACT_PATHS, OPEN_PREFIXES
-        self.assertEqual(OPEN_EXACT_PATHS, ("/manifest.webmanifest", "/sw.js", "/offline"))
+        self.assertEqual(OPEN_EXACT_PATHS, ("/manifest.webmanifest", "/sw.js", "/offline", "/favicon.ico"))
         self.assertEqual(OPEN_PREFIXES, ("/auth/", "/static/", "/favicon.ico", "/mcp", "/healthz"))
 
     def test_login_page_keeps_working_and_has_no_shell(self):

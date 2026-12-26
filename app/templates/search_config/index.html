@@ -21,9 +21,9 @@
       <div class="card-body">
 
         <div class="mb-4">
-          <label class="edit-label">Lungime minima query (caractere)</label>
+          <label class="edit-label" for="f-min-query-length">Lungime minima query (caractere)</label>
           <div class="d-flex align-items-center gap-3">
-            <input type="range" class="form-range" name="min_query_length"
+            <input id="f-min-query-length" type="range" class="form-range" name="min_query_length"
                    min="1" max="10" value="{{ cfg.min_query_length }}"
                    oninput="document.getElementById('v-min_query_length').textContent=this.value">
             <span class="badge bg-primary" id="v-min_query_length" style="min-width:32px;">{{ cfg.min_query_length }}</span>
@@ -32,9 +32,9 @@
         </div>
 
         <div class="mb-4">
-          <label class="edit-label">Limita rezultate cautare</label>
+          <label class="edit-label" for="f-search-limit">Limita rezultate cautare</label>
           <div class="d-flex align-items-center gap-3">
-            <input type="range" class="form-range" name="search_limit"
+            <input id="f-search-limit" type="range" class="form-range" name="search_limit"
                    min="10" max="500" step="10" value="{{ cfg.search_limit }}"
                    oninput="document.getElementById('v-search_limit').textContent=this.value">
             <span class="badge bg-primary" id="v-search_limit" style="min-width:40px;">{{ cfg.search_limit }}</span>
@@ -43,9 +43,9 @@
         </div>
 
         <div class="mb-4">
-          <label class="edit-label">Lungime minima cuvant din titlu</label>
+          <label class="edit-label" for="f-title-word-min-length">Lungime minima cuvant din titlu</label>
           <div class="d-flex align-items-center gap-3">
-            <input type="range" class="form-range" name="title_word_min_length"
+            <input id="f-title-word-min-length" type="range" class="form-range" name="title_word_min_length"
                    min="1" max="8" value="{{ cfg.title_word_min_length }}"
                    oninput="document.getElementById('v-title_word_min_length').textContent=this.value">
             <span class="badge bg-primary" id="v-title_word_min_length" style="min-width:32px;">{{ cfg.title_word_min_length }}</span>
@@ -54,9 +54,9 @@
         </div>
 
         <div class="mb-0">
-          <label class="edit-label">Nr. cuvinte din titlu folosite</label>
+          <label class="edit-label" for="f-title-word-count">Nr. cuvinte din titlu folosite</label>
           <div class="d-flex align-items-center gap-3">
-            <input type="range" class="form-range" name="title_word_count"
+            <input id="f-title-word-count" type="range" class="form-range" name="title_word_count"
                    min="1" max="10" value="{{ cfg.title_word_count }}"
                    oninput="document.getElementById('v-title_word_count').textContent=this.value">
             <span class="badge bg-primary" id="v-title_word_count" style="min-width:32px;">{{ cfg.title_word_count }}</span>
@@ -75,9 +75,9 @@
       <div class="card-body">
 
         <div class="mb-4">
-          <label class="edit-label">Limita candidati trimisi la AI</label>
+          <label class="edit-label" for="f-candidate-limit">Limita candidati trimisi la AI</label>
           <div class="d-flex align-items-center gap-3">
-            <input type="range" class="form-range" name="candidate_limit"
+            <input id="f-candidate-limit" type="range" class="form-range" name="candidate_limit"
                    min="5" max="50" value="{{ cfg.candidate_limit }}"
                    oninput="document.getElementById('v-candidate_limit').textContent=this.value">
             <span class="badge bg-warning text-dark" id="v-candidate_limit" style="min-width:32px;">{{ cfg.candidate_limit }}</span>
@@ -86,9 +86,9 @@
         </div>
 
         <div class="mb-4">
-          <label class="edit-label">Multiplicator fetch DB</label>
+          <label class="edit-label" for="f-candidate-fetch-multiplier">Multiplicator fetch DB</label>
           <div class="d-flex align-items-center gap-3">
-            <input type="range" class="form-range" name="candidate_fetch_multiplier"
+            <input id="f-candidate-fetch-multiplier" type="range" class="form-range" name="candidate_fetch_multiplier"
                    min="1" max="10" value="{{ cfg.candidate_fetch_multiplier }}"
                    oninput="document.getElementById('v-candidate_fetch_multiplier').textContent=this.value">
             <span class="badge bg-warning text-dark" id="v-candidate_fetch_multiplier" style="min-width:32px;">{{ cfg.candidate_fetch_multiplier }}</span>
@@ -97,9 +97,9 @@
         </div>
 
         <div class="mb-4">
-          <label class="edit-label">Scor minim candidat (filtru)</label>
+          <label class="edit-label" for="f-min-score-filter">Scor minim candidat (filtru)</label>
           <div class="d-flex align-items-center gap-3">
-            <input type="range" class="form-range" name="min_score_filter"
+            <input id="f-min-score-filter" type="range" class="form-range" name="min_score_filter"
                    min="0" max="0.9" step="0.05" value="{{ cfg.min_score_filter }}"
                    oninput="document.getElementById('v-min_score_filter').textContent=Math.round(this.value*100)+'%'">
             <span class="badge bg-warning text-dark" id="v-min_score_filter" style="min-width:40px;">{{ (cfg.min_score_filter * 100)|int }}%</span>
@@ -108,9 +108,9 @@
         </div>
 
         <div class="mb-0">
-          <label class="edit-label">Confidence minim AI (sub care returneaza gol)</label>
+          <label class="edit-label" for="f-ai-min-confidence">Confidence minim AI (sub care returneaza gol)</label>
           <div class="d-flex align-items-center gap-3">
-            <input type="range" class="form-range" name="ai_min_confidence"
+            <input id="f-ai-min-confidence" type="range" class="form-range" name="ai_min_confidence"
                    min="0" max="1" step="0.05" value="{{ cfg.ai_min_confidence }}"
                    oninput="document.getElementById('v-ai_min_confidence').textContent=Math.round(this.value*100)+'%'">
             <span class="badge bg-warning text-dark" id="v-ai_min_confidence" style="min-width:40px;">{{ (cfg.ai_min_confidence * 100)|int }}%</span>
@@ -130,9 +130,9 @@
         <div class="row g-4">
 
           <div class="col-md-4">
-            <label class="edit-label">Scor SKU exact</label>
+            <label class="edit-label" for="f-sku-exact-score">Scor SKU exact</label>
             <div class="d-flex align-items-center gap-3">
-              <input type="range" class="form-range" name="sku_exact_score"
+              <input id="f-sku-exact-score" type="range" class="form-range" name="sku_exact_score"
                      min="0.5" max="1" step="0.05" value="{{ cfg.sku_exact_score }}"
                      oninput="document.getElementById('v-sku_exact_score').textContent=Math.round(this.value*100)+'%'">
               <span class="badge bg-success" id="v-sku_exact_score" style="min-width:40px;">{{ (cfg.sku_exact_score * 100)|int }}%</span>
@@ -141,9 +141,9 @@
           </div>
 
           <div class="col-md-4">
-            <label class="edit-label">Scor SKU partial</label>
+            <label class="edit-label" for="f-sku-partial-score">Scor SKU partial</label>
             <div class="d-flex align-items-center gap-3">
-              <input type="range" class="form-range" name="sku_partial_score"
+              <input id="f-sku-partial-score" type="range" class="form-range" name="sku_partial_score"
                      min="0.3" max="1" step="0.05" value="{{ cfg.sku_partial_score }}"
                      oninput="document.getElementById('v-sku_partial_score').textContent=Math.round(this.value*100)+'%'">
               <span class="badge bg-success" id="v-sku_partial_score" style="min-width:40px;">{{ (cfg.sku_partial_score * 100)|int }}%</span>
@@ -152,9 +152,9 @@
           </div>
 
           <div class="col-md-4">
-            <label class="edit-label">Scor model tehnic comun</label>
+            <label class="edit-label" for="f-model-match-score">Scor model tehnic comun</label>
             <div class="d-flex align-items-center gap-3">
-              <input type="range" class="form-range" name="model_match_score"
+              <input id="f-model-match-score" type="range" class="form-range" name="model_match_score"
                      min="0.3" max="1" step="0.05" value="{{ cfg.model_match_score }}"
                      oninput="document.getElementById('v-model_match_score').textContent=Math.round(this.value*100)+'%'">
               <span class="badge bg-success" id="v-model_match_score" style="min-width:40px;">{{ (cfg.model_match_score * 100)|int }}%</span>
@@ -163,9 +163,9 @@
           </div>
 
           <div class="col-md-4">
-            <label class="edit-label">Prag potrivire sigura</label>
+            <label class="edit-label" for="f-sure-match-threshold">Prag potrivire sigura</label>
             <div class="d-flex align-items-center gap-3">
-              <input type="range" class="form-range" name="sure_match_threshold"
+              <input id="f-sure-match-threshold" type="range" class="form-range" name="sure_match_threshold"
                      min="0.5" max="1" step="0.05" value="{{ cfg.sure_match_threshold }}"
                      oninput="document.getElementById('v-sure_match_threshold').textContent=Math.round(this.value*100)+'%'">
               <span class="badge bg-success" id="v-sure_match_threshold" style="min-width:40px;">{{ (cfg.sure_match_threshold * 100)|int }}%</span>
@@ -174,9 +174,9 @@
           </div>
 
           <div class="col-md-4">
-            <label class="edit-label">Bonus brand identic</label>
+            <label class="edit-label" for="f-brand-bonus">Bonus brand identic</label>
             <div class="d-flex align-items-center gap-3">
-              <input type="range" class="form-range" name="brand_bonus"
+              <input id="f-brand-bonus" type="range" class="form-range" name="brand_bonus"
                      min="0" max="0.3" step="0.05" value="{{ cfg.brand_bonus }}"
                      oninput="document.getElementById('v-brand_bonus').textContent='+'+Math.round(this.value*100)+'%'">
               <span class="badge bg-secondary" id="v-brand_bonus" style="min-width:40px;">+{{ (cfg.brand_bonus * 100)|int }}%</span>
@@ -185,9 +185,9 @@
           </div>
 
           <div class="col-md-4">
-            <label class="edit-label">Bonus categorie identica</label>
+            <label class="edit-label" for="f-category-bonus">Bonus categorie identica</label>
             <div class="d-flex align-items-center gap-3">
-              <input type="range" class="form-range" name="category_bonus"
+              <input id="f-category-bonus" type="range" class="form-range" name="category_bonus"
                      min="0" max="0.2" step="0.05" value="{{ cfg.category_bonus }}"
                      oninput="document.getElementById('v-category_bonus').textContent='+'+Math.round(this.value*100)+'%'">
               <span class="badge bg-secondary" id="v-category_bonus" style="min-width:40px;">+{{ (cfg.category_bonus * 100)|int }}%</span>
@@ -211,6 +211,6 @@
 </form>
 
 <style>
-.edit-label { display:block; font-size:0.72rem; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; color:var(--text-muted); margin-bottom:6px; }
+.edit-label { display:block; font-size:0.75rem; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; color:var(--text-muted); margin-bottom:6px; }
 </style>
 {% endblock %}

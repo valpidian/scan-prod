@@ -62,7 +62,7 @@
   <div class="card-body">
     <div class="row g-3 align-items-end">
       <div class="col-md-5">
-        <label class="form-label small fw-semibold mb-1">Prefix de sters</label>
+        <label class="form-label small fw-semibold mb-1" for="sku-prefix-input">Prefix de sters</label>
         <div class="input-group">
           <input type="text" id="sku-prefix-input" class="form-control"
                  placeholder="ex: COD PRODUS sau SKU">
@@ -74,7 +74,7 @@
           <span class="text-muted small me-1">Preseturi:</span>
           {% for preset in ['COD', 'COD PRODUS', 'Cod produs', 'SKU', 'Cod articol', 'Nr. art', 'Ref', 'Art', 'Cod.', 'Articol'] %}
           <button type="button" class="btn btn-sm btn-outline-secondary btn-pill px-2 py-0"
-                  style="font-size:.72rem;"
+                  style="font-size:0.75rem;"
                   onclick="document.getElementById('sku-prefix-input').value='{{ preset }}'">
             {{ preset }}
           </button>
@@ -83,7 +83,7 @@
       </div>
       <div class="col-md-3">
         <label class="form-label small fw-semibold mb-1">Filtru competitor <span class="text-muted fw-normal">(optional)</span></label>
-        <select id="sku-competitor-filter" class="form-select">
+        <select aria-label="Filtru competitor" id="sku-competitor-filter" class="form-select">
           <option value="">Toti competitorii</option>
           {% for c in competitors %}
           <option value="{{ c.internal_code }}">{{ c.internal_code }} — {{ c.display_name }}</option>
@@ -150,7 +150,7 @@
             </div>
             <div class="d-flex align-items-center gap-2">
               <small class="text-muted">Randuri/pag.:</small>
-              <select id="sku-per-page" class="form-select form-select-sm" style="width:75px;" onchange="skuChangePerPage(this.value)">
+              <select id="sku-per-page" aria-label="Rânduri pe pagină" class="form-select form-select-sm" style="width:75px;" onchange="skuChangePerPage(this.value)">
                 <option value="50">50</option>
                 <option value="100">100</option>
                 <option value="200">200</option>

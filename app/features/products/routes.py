@@ -69,6 +69,12 @@ def list_view():
         "sort": request.args.get("sort", "title").strip(),
         "direction": request.args.get("direction", "asc").strip(),
         "ai_status": request.args.get("ai_status", "").strip(),
+        "brand": request.args.get("brand", "").strip(),
+        "categorie": request.args.get("categorie", "").strip(),
+        "pret_min": request.args.get("pret_min", "").strip(),
+        "pret_max": request.args.get("pret_max", "").strip(),
+        "lipsa": request.args.get("lipsa", "").strip(),
+        "scanat_inainte": request.args.get("scanat_inainte", "").strip(),
     }
     page = request.args.get("page", 1, type=int)
     per_page = request.args.get("per_page", current_app.config.get("PRODUCTS_PER_PAGE", 50), type=int)
@@ -103,7 +109,11 @@ def list_view():
                 "pret_preluat_sursa": p.pret_preluat_sursa,
                 "brand": p.brand,
                 "url": p.url,
+                "image_url": p.image_url or "",
                 "descriere": p.descriere or "",
+                "moneda": p.moneda or "",
+                "unitate": p.unitate or "",
+                "disponibilitate": p.disponibilitate or "",
                 "pret_alerta": p.pret_alerta,
                 "asociere_count": asociere_counts.get(p.id, 0),
                 "best_score": score_map.get(p.id, {}).get("score"),
@@ -301,10 +311,12 @@ def scrape_product(product_id):
         return jsonify({"error": "Produsul nu are URL setat"}), 400
 
     competitor = Competitor.query.filter_by(internal_code=product.cod_competitor).first()
-    if not competitor or not competitor.price_selector:
+    from app.services.selector_service import effective_price_selector
+    price_selector = effective_price_selector(competitor) if competitor else None
+    if not price_selector:
         return jsonify({"error": "Competitorul nu are selector CSS configurat"}), 400
 
-    new_pret = scrape_price(product.url, competitor.price_selector)
+    new_pret = scrape_price(product.url, price_selector)
     if new_pret is None:
         return jsonify({"error": "Nu s-a putut extrage pretul. Verifica URL-ul si selectorul CSS."}), 422
 

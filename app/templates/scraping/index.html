@@ -4,7 +4,7 @@
 {% block content %}
 <div class="card">
   <div class="card-header p-0">
-    <ul class="nav nav-tabs card-header-tabs px-3" style="border-bottom:0;">
+    <ul class="nav nav-tabs tabs-scroll card-header-tabs px-3" style="border-bottom:0;">
       <li class="nav-item">
         <a class="nav-link" href="{{ url_for('import_export.import_view') }}">
           <i class="fas fa-file-csv me-1"></i>Import CSV
@@ -52,8 +52,9 @@
                 {% endif %}
               </td>
               <td>
-                {% if cfg and cfg.sel_title %}
-                  <span class="badge bg-info text-dark">Selectori setati</span>
+                {% set n_sel = cfg.selectors().values()|select|list|length if cfg else 0 %}
+                {% if n_sel %}
+                  <span class="badge bg-info text-dark">{{ n_sel }} selectori setati</span>
                 {% else %}
                   <span class="text-muted small">—</span>
                 {% endif %}
@@ -61,6 +62,8 @@
               {% set h = health.get(c.internal_code) if health else None %}
               <td>{% if h and h.products %}<strong>{{ h.products }}</strong>{% else %}<span class="text-muted">0</span>{% endif %}</td>
               <td class="small">
+                {% set _lv = live.get(c.internal_code) if live else None %}
+{% if _lv %}<span class="badge {% if _lv.stuck %}bg-warning text-dark{% else %}bg-success{% endif %}">{% if _lv.stuck %}posibil blocat{% else %}{{ {'images': 'Imagini', 'fields': 'Campuri'}.get(_lv.mode, 'Se scaneaza') }} {{ _lv.percent }}%{% endif %}</span>{% else %}<span class="text-muted small">inactiva</span>{% endif %}
                 {% if h and (h.products or h.urls) %}
                   {% for warning in h.warnings %}<span class="badge bg-warning text-dark me-1">&#9888; {{ warning }}</span>{% endfor %}
                   <div class="text-muted">

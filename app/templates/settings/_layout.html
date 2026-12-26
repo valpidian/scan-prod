@@ -20,4 +20,12 @@
     {% block settings_content %}{% endblock %}
   </div>
 </div>
+<script>
+(function () {
+  var nav = document.querySelector('.settings-nav');
+  var active = nav && nav.querySelector('a.is-active');
+  if (!active || nav.scrollWidth <= nav.clientWidth) return;
+  nav.scrollLeft = active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2;
+})();
+</script>
 {% endblock %}

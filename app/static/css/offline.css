@@ -49,7 +49,7 @@ body.offline-page {
   min-height: 44px;
   padding: 0 1.5rem;
   border-radius: 999px;
-  background: var(--offline-accent);
+  background: #0b5ed7; /* 5,8:1 cu text alb (WCAG AA) */
   color: #fff;
   font-weight: 600;
   text-decoration: none;

@@ -45,6 +45,15 @@ def manifest():
     return response
 
 
+@bp.route("/favicon.ico", methods=["GET"])
+def favicon():
+    """Unele unelte cer /favicon.ico fără să citească <link rel="icon">: primesc aceeași pictogramă (PNG)."""
+    folder = Path(current_app.static_folder) / "pwa"
+    response = send_from_directory(folder, "icon-192.png", mimetype="image/png")
+    response.headers["Cache-Control"] = "public, max-age=86400"
+    return response
+
+
 @bp.route("/sw.js", methods=["GET"])
 def service_worker():
     """Se servește de la rădăcină ca să poată controla tot site-ul; fără cache, ca să se actualizeze la deploy."""

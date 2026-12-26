@@ -1,0 +1,56 @@
+/* Pagina „Activitate” și indicatorul „procese active” din antet. */
+.act-list { display: grid; gap: 12px; }
+.act-card {
+  border: 1px solid var(--surface-border, rgba(15, 23, 42, 0.12));
+  border-radius: var(--radius-lg, 14px);
+  padding: 14px 16px;
+  background: #fff;
+}
+.act-card.is-stuck { border-color: #d97706; background: #fffbeb; }
+.act-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.act-card-title { font-weight: 600; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.act-card-actions { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+.act-kind { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: #475569; }
+.act-bar { height: 10px; margin: 10px 0 6px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
+.act-bar > span { display: block; height: 100%; background: #2563eb; transition: width 0.4s ease; }
+.act-card.is-stuck .act-bar > span { background: #d97706; }
+.act-facts { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.85rem; color: #334155; }
+.act-last { font-size: 0.8rem; color: #475569; margin-top: 6px; overflow-wrap: anywhere; }
+.act-warn { color: #92400e; font-weight: 600; font-size: 0.85rem; margin-top: 6px; }
+.act-attention li, .act-recent li {
+  display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline;
+  padding: 8px 0; border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+}
+.act-attention li:last-child, .act-recent li:last-child { border-bottom: 0; }
+.act-attention .act-text { flex: 1 1 14rem; }
+.act-recent .act-text { flex: 1 1 100%; font-size: 0.85rem; color: #475569; }
+.act-lvl { width: 8px; height: 8px; border-radius: 50%; flex: none; align-self: center; background: #94a3b8; }
+.act-lvl.is-warning { background: #d97706; }
+.act-lvl.is-info { background: #2563eb; }
+.act-status { font-size: 0.75rem; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: #e2e8f0; color: #334155; }
+.act-status.is-done { background: #dcfce7; color: #166534; }
+.act-status.is-error { background: #fee2e2; color: #991b1b; }
+.act-status.is-stopped { background: #fef3c7; color: #92400e; }
+
+/* Indicatorul din antet (desktop) și din bara de sus (telefon) */
+.activity-pill { position: relative; white-space: nowrap; }
+.activity-pill .activity-dot {
+  display: none; width: 9px; height: 9px; border-radius: 50%; background: #16a34a; margin-right: 6px; vertical-align: middle;
+}
+.activity-pill.is-live { border-color: #16a34a; }
+.activity-pill.is-live .activity-dot { display: inline-block; animation: act-pulse 1.4s ease-in-out infinite; }
+.activity-pill.is-warn { border-color: #d97706; }
+.activity-pill.is-warn .activity-dot { display: inline-block; background: #d97706; }
+.m-iconbtn.activity-pill .m-badge { position: absolute; top: 2px; right: 2px; }
+@keyframes act-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) {
+  .activity-pill.is-live .activity-dot { animation: none; }
+  .act-bar > span { transition: none; }
+}
+
+/* Tabelul „Toate sursele” */
+.act-mini { min-width: 90px; }
+.act-bar-sm { height: 6px; margin: 4px 0 0; }
+.act-bar-sm > span.is-low { background: #d97706; }
+.act-status.is-live { background: #dcfce7; color: #166534; }
+.act-sources td { vertical-align: middle; }

@@ -17,6 +17,7 @@ Aplicația lucrează în cinci faze, parcurse în această ordine:
 
 Pașii neimplementați apar în meniu estompați, cu eticheta „în lucru · Ex”.
 Etapele, dependențele și starea lor sunt în [Plan de etape](Plan_etape_implementare.md).
+Fluxurile cap-coadă, limitele, situațiile frecvente și legătura cu WooCommerce: [Fluxuri, limite și situații](Fluxuri_limite_situatii_WooCommerce.md).
 
 Regula de bază: **întâi colectăm complet, apoi comparăm.** Comparația pe categorii
 nu are sens până când produsele nu au categorie și brand corecte (pasul 5).

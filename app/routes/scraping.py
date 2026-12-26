@@ -13,7 +13,7 @@ from app.models.scraping_log import ScrapingLog
 from app.models.scraping_job import ScrapingJob
 from app.services.notification_service import create_notification
 from app.services.scrape_health_service import source_health
-from app.services.scrape_store_service import store_scrape_result
+from app.services.scrape_store_service import fill_missing_fields, store_scrape_result
 from app.utils.logging_helpers import get_named_logger
 
 bp = Blueprint("scraping", __name__)
@@ -42,8 +42,9 @@ def index():
     for c in competitors:
         url_counts[c.internal_code] = ScrapingUrl.query.filter_by(competitor_code=c.internal_code).count()
     health = source_health([c.internal_code for c in competitors])
+    from app.services.activity_service import live_by_code
     return render_template("scraping/index.html", competitors=competitors, configs=configs, url_counts=url_counts,
-                           health=health)
+                           health=health, live=live_by_code())
 
 
 # ── Config page ────────────────────────────────────────────────────────────
@@ -64,6 +65,8 @@ def config_view(code):
         "pending": ScrapingUrl.query.filter_by(competitor_code=code, status="pending").count(),
         "scraped": ScrapingUrl.query.filter_by(competitor_code=code, status="scraped").count(),
         "error":   ScrapingUrl.query.filter_by(competitor_code=code, status="error").count(),
+        "images_missing": _missing_image_query(code).count(),
+        "fields_missing": _incomplete_query(code).count(),
     }
     # Preia starea job-ului din cache in-memory
     job = _jobs.get(code)
@@ -102,6 +105,11 @@ def save_config(code):
     config.sel_brand      = request.form.get("sel_brand", "").strip() or None
     config.sel_descriere  = request.form.get("sel_descriere", "").strip() or None
     config.sel_categorie  = request.form.get("sel_categorie", "").strip() or None
+    if "sel_imagine" in request.form:  # un formular fără câmpul imaginii nu șterge selectorul existent
+        config.sel_imagine = request.form.get("sel_imagine", "").strip() or None
+    for field in ("unitate", "stoc", "pret_vechi", "specificatii"):  # opționale: formularul fără ele nu le șterge
+        if f"sel_{field}" in request.form:
+            setattr(config, f"sel_{field}", request.form.get(f"sel_{field}", "").strip() or None)
     config.url_filter     = request.form.get("url_filter", "").strip() or None
     config.user_agent     = request.form.get("user_agent", "").strip() or None
     try: config.delay           = float(request.form.get("delay", "1.0"))
@@ -528,6 +536,9 @@ def test_url(code):
         "brand":     (data.get("sel_brand") or "").strip() or None,
         "descriere": (data.get("sel_descriere") or "").strip() or None,
         "categorie": (data.get("sel_categorie") or "").strip() or None,
+        "imagine":   (data.get("sel_imagine") or "").strip() or None,
+        **{field: (data.get(f"sel_{field}") or "").strip() or None
+           for field in ("unitate", "stoc", "pret_vechi", "specificatii")},
     }
     if not url:
         return jsonify({"error": "URL-ul este necesar"}), 400
@@ -620,6 +631,31 @@ def get_log_jobs(code):
 
 # ── Start scraping job ─────────────────────────────────────────────────────
 
+def _incomplete_query(code):
+    """URL-urile deja scanate ale căror produse au cel puțin un câmp gol dintre cele care se pot completa fără să
+    se atingă prețul: imagine, descriere, categorie, unitate, disponibilitate, GTIN, specificații."""
+    from sqlalchemy import or_
+
+    from app.models.competitor_product import CompetitorProduct
+
+    cp = CompetitorProduct
+    empty = [or_(getattr(cp, name).is_(None), getattr(cp, name) == "")
+             for name in ("image_url", "descriere", "categorie", "unitate", "disponibilitate", "gtin", "specificatii")]
+    return (ScrapingUrl.query.join(cp, cp.id == ScrapingUrl.product_id)
+            .filter(ScrapingUrl.competitor_code == code, ScrapingUrl.status == "scraped", or_(*empty)))
+
+
+def _missing_image_query(code):
+    """URL-urile deja scanate ale unei surse al căror produs nu are încă imagine (pentru scanarea doar de imagini)."""
+    from sqlalchemy import or_
+
+    from app.models.competitor_product import CompetitorProduct
+
+    return (ScrapingUrl.query.join(CompetitorProduct, CompetitorProduct.id == ScrapingUrl.product_id)
+            .filter(ScrapingUrl.competitor_code == code, ScrapingUrl.status == "scraped",
+                    or_(CompetitorProduct.image_url.is_(None), CompetitorProduct.image_url == "")))
+
+
 @bp.route("/<code>/start", methods=["POST"])
 def start_job(code):
     Competitor.query.filter_by(internal_code=code).first_or_404()
@@ -628,15 +664,25 @@ def start_job(code):
     data = request.get_json() or {}
     include_errors = data.get("include_errors", False)
     random_order   = data.get("random_order", False)
+    mode           = data.get("mode") if data.get("mode") in ("images", "fields") else "full"
+    images_only    = mode == "images"
+    fields_only    = mode == "fields"   # completează câmpurile goale; nu atinge prețul, titlul sau starea URL-ului
+    partial        = images_only or fields_only
 
     statuses = ["pending"] + (["error"] if include_errors else [])
-    pending = ScrapingUrl.query.filter_by(competitor_code=code).filter(
-        ScrapingUrl.status.in_(statuses)
-    ).count()
-    if not pending:
-        return jsonify({"error": "Nu exista URL-uri de procesat."}), 400
-    if not config or not config.sel_title:
-        return jsonify({"error": "Selectorul Titlu este obligatoriu (tab Selectori CSS)."}), 400
+    if partial:
+        pending = (_incomplete_query(code) if fields_only else _missing_image_query(code)).count()
+        if not pending:
+            return jsonify({"error": "Toate produsele scanate din aceasta sursa au deja campurile completate." if fields_only
+                            else "Toate produsele scanate din aceasta sursa au deja imagine."}), 400
+    else:
+        pending = ScrapingUrl.query.filter_by(competitor_code=code).filter(
+            ScrapingUrl.status.in_(statuses)
+        ).count()
+        if not pending:
+            return jsonify({"error": "Nu exista URL-uri de procesat."}), 400
+        if not config or not config.sel_title:
+            return jsonify({"error": "Selectorul Titlu este obligatoriu (tab Selectori CSS)."}), 400
     # Verifica in cache SI in DB (pentru robustete dupa restart)
     if _jobs.get(code, {}).get("status") == "running":
         return jsonify({"error": "Job deja in executie."}), 409
@@ -678,7 +724,7 @@ def start_job(code):
         _block_res   = True
 
     # Persista job-ul in DB
-    db_job = ScrapingJob(job_id=job_id, competitor_code=code, status="running")
+    db_job = ScrapingJob(job_id=job_id, competitor_code=code, status="running", mode=mode)
     db.session.add(db_job)
     db.session.commit()
 
@@ -699,7 +745,7 @@ def start_job(code):
         # Prinde erori de import inainte de app context — altfel thread-ul moare silentios
         try:
             from app.services.web_scraping_service import (
-                _brand_context, make_session, repair_job_brands, scrape_product_page,
+                _brand_context, make_session, repair_job_brands, scrape_image_only, scrape_product_page,
             )
         except Exception as _import_err:
             _logger.error("Scraping job: import failed. code=%s error=%s", code, type(_import_err).__name__)
@@ -776,10 +822,14 @@ def start_job(code):
                 _statuses = ["pending"] + (["error"] if include_errors else [])
                 # Doar ID-urile: mii de obiecte ținute în sesiune ar fi expirate la fiecare commit
                 # și ar încetini fiecare pagină. URL-ul se încarcă pe rând, în buclă.
-                pending_ids = [url_id for (url_id,) in db.session.query(ScrapingUrl.id).filter(
-                    ScrapingUrl.competitor_code == code,
-                    ScrapingUrl.status.in_(_statuses),
-                ).order_by(ScrapingUrl.id.asc())]
+                if partial:
+                    pending_ids = [url_id for (url_id,) in (_incomplete_query(code) if fields_only else _missing_image_query(code))
+                                   .with_entities(ScrapingUrl.id).order_by(ScrapingUrl.id.asc())]
+                else:
+                    pending_ids = [url_id for (url_id,) in db.session.query(ScrapingUrl.id).filter(
+                        ScrapingUrl.competitor_code == code,
+                        ScrapingUrl.status.in_(_statuses),
+                    ).order_by(ScrapingUrl.id.asc())]
 
                 if random_order:
                     import random as _random
@@ -794,7 +844,7 @@ def start_job(code):
                 )
 
                 total = len(pending_ids)
-                inserted = updated = errors = 0
+                inserted = updated = errors = no_image = 0
                 failures = 0  # erori la rând
                 blocked = False
                 import_ts = datetime.utcnow()
@@ -805,6 +855,8 @@ def start_job(code):
                 if include_errors: extras.append("include_errors")
                 if random_order:   extras.append("random_order")
                 extras_str = f" | {','.join(extras)}" if extras else ""
+                if partial:
+                    extras_str = (" | completare campuri" if fields_only else " | doar imagini") + extras_str
                 log("start", f"Job pornit: {total} URL-uri | delay={delay}s randomize={randomize} timeout={timeout}s retries={max_retries}{extras_str}")
 
                 from app.services.web_scraping_service import _is_page_url
@@ -825,6 +877,53 @@ def start_job(code):
 
                     su = db.session.get(ScrapingUrl, url_id)
                     if su is None:  # șters între timp
+                        continue
+
+                    if partial:
+                        # Doar imaginea / doar câmpurile goale: nu se schimba starea URL-ului, pretul, titlul sau
+                        # istoricul de preturi.
+                        if not _is_page_url(su.url) or su.product is None:
+                            continue
+                        url_path = urlparse(su.url).path.rstrip("/")[-55:] or su.url[-55:]
+                        if fields_only:
+                            result = scrape_product_page(
+                                su.url, selectors, timeout=timeout, max_retries=max_retries,
+                                retry_delay=retry_delay, user_agent=user_agent, session=job_session)
+                        else:
+                            result = scrape_image_only(
+                                su.url, selectors, timeout=timeout, max_retries=max_retries,
+                                retry_delay=retry_delay, user_agent=user_agent, session=job_session)
+                        dur = result.get("duration_ms")
+                        if result.get("error"):
+                            err_short = result["error"].split("\n")[0][:120]
+                            errors += 1
+                            log("error", f"[{idx}/{total}] {err_short} | {url_path}", url=su.url, duration_ms=dur, current=idx, total=total)
+                            if not err_short.startswith(("404 ", "410 ")):
+                                failures += 1
+                            if failures >= MAX_CONSECUTIVE_ERRORS:
+                                blocked = True
+                                break
+                        elif fields_only:
+                            failures = 0
+                            filled = fill_missing_fields(su.product, result)
+                            db.session.commit()
+                            if filled:
+                                updated += 1
+                                log("ok", f"[{idx}/{total}] completat: {', '.join(filled)} | {url_path}", url=su.url, duration_ms=dur, current=idx, total=total)
+                            else:
+                                no_image += 1
+                                log("skip", f"[{idx}/{total}] nimic nou pe pagina | {url_path}", url=su.url, duration_ms=dur, current=idx, total=total)
+                        else:
+                            failures = 0
+                            if result.get("imagine"):
+                                su.product.image_url = result["imagine"]
+                                db.session.commit()
+                                updated += 1
+                                log("ok", f"[{idx}/{total}] imagine gasita | {url_path}", url=su.url, duration_ms=dur, current=idx, total=total)
+                            else:
+                                no_image += 1
+                                log("skip", f"[{idx}/{total}] fara imagine pe pagina | {url_path}", url=su.url, duration_ms=dur, current=idx, total=total)
+                        _sleep_interruptible(delay, randomize)
                         continue
 
                     # Sari peste URL-uri de imagini/media ramase accidental in BD
@@ -884,14 +983,19 @@ def start_job(code):
 
                     _sleep_interruptible(delay, randomize)
 
-                brand_fixed = repair_job_brands(code, touched_ids)
+                brand_fixed = 0 if partial else repair_job_brands(code, touched_ids)
                 if brand_fixed:
                     log("ok", f"Brand corectat la {brand_fixed} produse (numele site-ului sau valoare fixă pe site).")
                 stats = {"total": total, "inserted": inserted, "updated": updated, "errors": errors,
                          "brand_fixed": brand_fixed}
                 _jobs[code]["stats"] = stats
                 final = "error" if blocked else "done"
-                summary = f"{inserted} inserate, {updated} actualizate, {errors} erori din {total}"
+                if fields_only:
+                    summary = f"{updated} produse completate, {no_image} fara campuri noi, {errors} erori din {total}"
+                elif images_only:
+                    summary = f"{updated} imagini gasite, {no_image} pagini fara imagine, {errors} erori din {total}"
+                else:
+                    summary = f"{inserted} inserate, {updated} actualizate, {errors} erori din {total}"
                 if blocked:
                     message = (f"Oprit de siguranță după {failures} erori la rând (site blocat, indisponibil sau "
                                "selectori greșiți). Paginile rămase sunt în așteptare.")
@@ -906,9 +1010,10 @@ def start_job(code):
                     db_job.total = total; db_job.inserted = inserted
                     db_job.updated = updated; db_job.errors = errors
                     db.session.commit()
+                _what = "Completare campuri" if fields_only else ("Scanare imagini" if images_only else "Scraping")
                 create_notification(
-                    "Scraping oprit de siguranță" if blocked else "Scraping finalizat",
-                    f"{code}: {inserted} inserate, {updated} actualizate, {errors} erori.",
+                    f"{_what} oprit de siguranță" if blocked else f"{_what} finalizat",
+                    f"{code}: {summary}.",
                     "warning" if blocked else "success",
                 )
             except Exception as exc:

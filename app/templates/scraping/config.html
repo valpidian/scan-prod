@@ -3,7 +3,7 @@
 
 {% block content %}
 <div class="d-flex align-items-center gap-2 mb-3">
-  <a href="{{ url_for('scraping.index') }}" class="btn btn-soft btn-sm btn-pill">
+  <a href="{{ url_for('scraping.index') }}" class="btn btn-soft btn-sm btn-pill" aria-label="Înapoi la lista de scanări">
     <i class="fas fa-arrow-left"></i>
   </a>
   <h4 class="mb-0">
@@ -11,7 +11,7 @@
     <code>{{ competitor.internal_code }}</code>
     <small class="text-muted fw-normal ms-1">{{ competitor.display_name }}</small>
   </h4>
-  <div class="ms-auto d-flex gap-2">
+  <div class="ms-auto d-flex flex-wrap gap-2">
     <a href="{{ url_for('site_profiles.source', code=competitor.internal_code) }}" class="btn btn-primary btn-sm btn-pill"
        title="Recunoaște platforma site-ului, evaluează și optimizează selectorii pe pagini reale">
       <i class="fas fa-wand-magic-sparkles me-1"></i>Profil și optimizare
@@ -85,14 +85,14 @@
     <p class="text-muted small mb-3">Introdu URL-ul sitemap-ului XML al competitorului. Sistemul va extrage automat toate URL-urile de produse.</p>
     <div class="row g-3 align-items-end" style="max-width:900px;">
       <div class="col-md-6">
-        <label class="form-label fw-semibold">URL Sitemap XML</label>
+        <label class="form-label fw-semibold" for="sitemap-url">URL Sitemap XML</label>
         <input type="text" id="sitemap-url" class="form-control"
                value="{{ config.sources | from_json | selectattr('type','eq','sitemap') | map(attribute='url') | first | default('') if config and config.sources else '' }}"
                placeholder="https://competitor.ro/sitemap.xml">
       </div>
       <div class="col-md-3">
         <label class="form-label">Filtru URL <span class="text-muted">(regex, optional)</span></label>
-        <input type="text" id="url-filter" class="form-control"
+        <input aria-label="Filtru URL (expresie regulată, opțional)" type="text" id="url-filter" class="form-control"
                value="{{ config.url_filter or '' }}"
                placeholder="ex: /produs/|/p/">
       </div>
@@ -134,19 +134,19 @@
         <p class="text-muted small mb-3">Parcurgere in 2 faze: extragere masiva linkuri -> deduplicare -> validare metadata produs pe fiecare link.</p>
         <div class="row g-3 align-items-end" style="max-width:980px;">
           <div class="col-md-5">
-            <label class="form-label fw-semibold">URL Categorie Start</label>
+            <label class="form-label fw-semibold" for="category-start-url">URL Categorie Start</label>
             <input type="text" id="category-start-url" class="form-control" placeholder="https://competitor.ro/categorie/...">
           </div>
           <div class="col-md-2">
-            <label class="form-label">Max pagini crawl</label>
+            <label class="form-label" for="category-max-pages">Max pagini crawl</label>
             <input type="number" id="category-max-pages" class="form-control" min="10" max="1000" value="120">
           </div>
           <div class="col-md-2">
-            <label class="form-label">Max linkuri</label>
+            <label class="form-label" for="category-max-links">Max linkuri</label>
             <input type="number" id="category-max-links" class="form-control" min="200" max="50000" value="5000">
           </div>
           <div class="col-md-2">
-            <label class="form-label">Filtru URL produs (regex)</label>
+            <label class="form-label" for="category-url-filter">Filtru URL produs (regex)</label>
             <input type="text" id="category-url-filter" class="form-control" placeholder="ex: /produs/|/p/">
           </div>
           <div class="col-md-1">
@@ -168,7 +168,7 @@
       <div class="tab-pane fade" id="category-sub-diagnostic">
         <div class="row g-2 align-items-end" style="max-width:980px;">
           <div class="col-md-9">
-            <label class="form-label fw-semibold">Diagnostic URL produs (metadata)</label>
+            <label class="form-label fw-semibold" for="category-diagnostic-url">Diagnostic URL produs (metadata)</label>
             <input type="text" id="category-diagnostic-url" class="form-control" placeholder="https://competitor.ro/produs/...">
           </div>
           <div class="col-md-3">
@@ -252,7 +252,7 @@
   {# ── TAB 3: SELECTORI CSS ────────────────────────────────────────────── #}
   <div class="tab-pane fade" id="tab-selectors">
     <div class="d-flex align-items-center gap-2 mb-3">
-      <input type="text" id="discover-url" class="form-control form-control-sm" style="max-width:420px;"
+      <input type="text" id="discover-url" aria-label="URL produs pentru auto-descoperire" class="form-control form-control-sm" style="max-width:420px;"
              placeholder="URL produs pentru auto-descoperire selectori...">
       <button type="button" class="btn btn-soft btn-sm btn-pill" id="btn-discover" onclick="discoverSelectors()">
         <i class="fas fa-magic me-1"></i>Descopera automat
@@ -278,7 +278,7 @@
       <input type="hidden" name="user_agent" value="{{ config.user_agent or '' if config else '' }}">
       <input type="hidden" name="block_resources" value="{{ '1' if not config or config.block_resources else '0' }}">
       <div class="table-responsive">
-      <table class="table table-sm table-cards mb-3" style="max-width:700px;">
+      <table class="table table-sm table-cards mb-3">
         <thead class="table-light">
           <tr><th style="width:140px;">Camp</th><th>Selector CSS</th><th style="width:50px;"></th></tr>
         </thead>
@@ -290,18 +290,23 @@
             ('sel_brand',     'Brand',     false, config.sel_brand if config else ''),
             ('sel_descriere', 'Descriere', false, config.sel_descriere if config else ''),
             ('sel_categorie', 'Categorie', false, config.sel_categorie if config else ''),
+            ('sel_imagine',   'Imagine',   false, config.sel_imagine if config else ''),
+            ('sel_pret_vechi',   'Pret vechi (redus)', false, config.sel_pret_vechi if config else ''),
+            ('sel_unitate',      'Unitate de masura',  false, config.sel_unitate if config else ''),
+            ('sel_stoc',         'Disponibilitate',    false, config.sel_stoc if config else ''),
+            ('sel_specificatii', 'Specificatii (tabel)', false, config.sel_specificatii if config else ''),
           ] %}
           {% for name, label, required, val in fields %}
           <tr>
             <td>
               <strong>{{ label }}</strong>
-              {% if required %}<span class="badge bg-danger ms-1" style="font-size:.6rem;">req</span>{% endif %}
+              {% if required %}<span class="badge bg-danger ms-1" style="font-size:0.75rem;">req</span>{% endif %}
             </td>
             <td class="cell-stack">
-              <input type="text" name="{{ name }}" id="{{ name }}"
+              <input type="text" name="{{ name }}" id="{{ name }}" aria-label="Selector CSS pentru {{ label|lower }}"
                      class="form-control form-control-sm selector-input"
                      data-field="{{ name }}" value="{{ val or '' }}"
-                     placeholder="{{ 'gol = automat din breadcrumb (calea categoriei)' if name == 'sel_categorie' else 'ex: h1.product-title' }}">
+                     placeholder="{{ 'gol = automat din breadcrumb (calea categoriei)' if name == 'sel_categorie' else ('gol = automat (JSON-LD / og:image)' if name == 'sel_imagine' else ('gol = automat (date structurate; unitatea si din textul pretului)' if name in ('sel_pret_vechi', 'sel_unitate', 'sel_stoc') else ('gol = automat (date structurate); selector pe tabelul/lista de parametri' if name == 'sel_specificatii' else 'ex: h1.product-title'))) }}">
             </td>
             <td class="cell-actions">
               <button type="button" class="btn btn-outline-secondary btn-sm btn-pill"
@@ -325,48 +330,58 @@
 
     <div class="row g-3 mb-3">
 
-      {# ── Parametri anti-block ── #}
-      <div class="col-lg-7">
-        <div class="card border shadow-sm h-100">
-          <div class="card-header bg-light fw-semibold py-2">
-            <i class="fas fa-shield-alt me-2 text-warning"></i>Parametri anti-block
-          </div>
+      {# ── Parametri anti-block (închis implicit: se schimbă rar; rezumatul rămâne vizibil) ── #}
+      <div class="col-lg-5 order-2">
+        <div class="card border shadow-sm">
+          <button type="button" class="card-header bg-light fw-semibold py-2 w-100 text-start border-0 d-flex align-items-center gap-2"
+                  data-bs-toggle="collapse" data-bs-target="#antiblock-body" aria-expanded="false" aria-controls="antiblock-body">
+            <i class="fas fa-shield-alt text-warning"></i>
+            <span class="flex-grow-1">Parametri anti-block
+              <span class="d-block fw-normal small text-muted">
+                pauză {{ config.delay if config else 1.0 }} s · timeout {{ config.timeout if config else 15 }} s ·
+                {{ config.max_retries if config and config.max_retries is not none else 2 }} reîncercări
+              </span>
+            </span>
+            <i class="fas fa-chevron-down small text-muted" aria-hidden="true"></i>
+          </button>
+          <div class="collapse" id="antiblock-body">
           <div class="card-body">
             <form id="antiblock-form" method="post"
                   action="{{ url_for('scraping.save_config', code=competitor.internal_code) }}"
                   onsubmit="syncSelectorsToAntiblock()">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              {# Copii ascunse ale selectorilor &mdash; sincronizate din Tab 3 la submit #}
+              {# Copii ascunse ale selectorilor &mdash; sincronizate din tabul Selectori CSS la submit #}
               <input type="hidden" name="sel_sku"       id="ab-sel_sku"       value="{{ config.sel_sku or '' if config else '' }}">
               <input type="hidden" name="sel_title"     id="ab-sel_title"     value="{{ config.sel_title or '' if config else '' }}">
               <input type="hidden" name="sel_pret"      id="ab-sel_pret"      value="{{ config.sel_pret or '' if config else '' }}">
               <input type="hidden" name="sel_brand"     id="ab-sel_brand"     value="{{ config.sel_brand or '' if config else '' }}">
               <input type="hidden" name="sel_descriere" id="ab-sel_descriere" value="{{ config.sel_descriere or '' if config else '' }}">
               <input type="hidden" name="sel_categorie" id="ab-sel_categorie" value="{{ config.sel_categorie or '' if config else '' }}">
+              <input type="hidden" name="sel_imagine"   id="ab-sel_imagine"   value="{{ config.sel_imagine or '' if config else '' }}">
               <input type="hidden" name="url_filter"    id="ab-url_filter"    value="{{ config.url_filter or '' if config else '' }}">
 
               <div class="row g-2">
                 <div class="col-sm-4">
-                  <label class="form-label small fw-semibold mb-1">Delay (secunde)</label>
+                  <label class="form-label small fw-semibold mb-1" for="ab-delay">Delay (secunde)</label>
                   <input type="number" name="delay" id="ab-delay" class="form-control form-control-sm"
                          step="0.1" min="0.1" max="60"
                          value="{{ config.delay if config else 1.0 }}"
                          title="Pauza intre requesturi">
                 </div>
                 <div class="col-sm-4">
-                  <label class="form-label small fw-semibold mb-1">Timeout (secunde)</label>
+                  <label class="form-label small fw-semibold mb-1" for="ab-timeout">Timeout (secunde)</label>
                   <input type="number" name="timeout" id="ab-timeout" class="form-control form-control-sm"
                          step="1" min="5" max="120"
                          value="{{ config.timeout if config else 15 }}">
                 </div>
                 <div class="col-sm-4">
-                  <label class="form-label small fw-semibold mb-1">Max retries</label>
+                  <label class="form-label small fw-semibold mb-1" for="ab-max_retries">Max retries</label>
                   <input type="number" name="max_retries" id="ab-max_retries" class="form-control form-control-sm"
                          step="1" min="0" max="10"
                          value="{{ config.max_retries if config and config.max_retries is not none else 2 }}">
                 </div>
                 <div class="col-sm-4">
-                  <label class="form-label small fw-semibold mb-1">Retry delay (s)</label>
+                  <label class="form-label small fw-semibold mb-1" for="ab-retry_delay">Retry delay (s)</label>
                   <input type="number" name="retry_delay" id="ab-retry_delay" class="form-control form-control-sm"
                          step="0.5" min="1" max="120"
                          value="{{ config.retry_delay if config else 5.0 }}">
@@ -378,7 +393,7 @@
                            {{ 'checked' if not config or config.randomize_delay else '' }}>
                     <label class="form-check-label small" for="chk-randomize">
                       Randomize delay
-                      <span class="text-muted d-block" style="font-size:.7rem;">±50% variatie</span>
+                      <span class="text-muted d-block" style="font-size:0.75rem;">±50% variatie</span>
                     </label>
                   </div>
                 </div>
@@ -389,7 +404,7 @@
                            {{ 'checked' if config and config.respect_robots else '' }}>
                     <label class="form-check-label small" for="chk-robots">
                       Respect robots.txt
-                      <span class="text-muted d-block" style="font-size:.7rem;">recomandat: dezactivat</span>
+                      <span class="text-muted d-block" style="font-size:0.75rem;">recomandat: dezactivat</span>
                     </label>
                   </div>
                 </div>
@@ -405,7 +420,7 @@
                                {{ 'checked' if not config or config.block_resources else '' }}>
                         <label class="form-check-label small" for="chk-block-res">
                           Blocheaza imagini / CSS / JS
-                          <span class="text-muted d-block" style="font-size:.68rem;">
+                          <span class="text-muted d-block" style="font-size:0.75rem;">
                             Trimite header Accept: text/html &mdash; reduce erorile 404 de media
                             si optimizeaza traficul de retea.
                           </span>
@@ -419,7 +434,7 @@
                     User-Agent
                     <span class="text-muted fw-normal">(gol = rotatie automata)</span>
                   </label>
-                  <textarea name="user_agent" id="ab-user_agent"
+                  <textarea name="user_agent" id="ab-user_agent" aria-label="User-Agent"
                             class="form-control form-control-sm" rows="2"
                             placeholder="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36...">{{ config.user_agent or '' if config else '' }}</textarea>
                 </div>
@@ -433,11 +448,12 @@
               </div>
             </form>
           </div>
+          </div>
         </div>
       </div>
 
       {# ── Control job ── #}
-      <div class="col-lg-5">
+      <div class="col-lg-7 order-1">
         <div class="card border shadow-sm h-100">
           <div class="card-header bg-light fw-semibold py-2">
             <i class="fas fa-cog me-2 text-success"></i>Control job
@@ -446,12 +462,12 @@
             {% if stats.total == 0 %}
               <div class="alert alert-warning small py-2 mb-0">
                 <i class="fas fa-exclamation-triangle me-1"></i>
-                Analizeaza mai intai un sitemap in Tab 1.
+                Analizeaza mai intai un sitemap in tabul 1 (Sitemap).
               </div>
             {% elif not config or not config.sel_title %}
               <div class="alert alert-warning small py-2 mb-0">
                 <i class="fas fa-exclamation-triangle me-1"></i>
-                Configureaza selectorul <strong>Titlu</strong> in Tab 3.
+                Configureaza selectorul <strong>Titlu</strong> in tabul 4 (Selectori CSS).
               </div>
             {% else %}
               <div class="d-flex gap-2 flex-wrap mb-2">
@@ -508,8 +524,22 @@
                   <i class="fas fa-play me-1"></i>
                   Porneste scraping{% if stats.pending > 0 %} ({{ stats.pending }}){% endif %}
                 </button>
+                {% if stats.images_missing %}
+                <button type="button" class="btn btn-outline-primary btn-pill w-100 mb-2" id="btn-start-images"
+                        onclick="startJob('images')"
+                        title="Deschide doar paginile produselor deja scanate si salveaza imaginea; pretul si celelalte date nu se schimba">
+                  <i class="fas fa-image me-1"></i>Scaneaza doar imaginile ({{ stats.images_missing }} produse fara imagine)
+                </button>
+                {% endif %}
+                {% if stats.fields_missing %}
+                <button type="button" class="btn btn-outline-primary btn-pill w-100 mb-2" id="btn-start-fields"
+                        onclick="startJob('fields')"
+                        title="Deschide paginile produselor deja scanate si completeaza doar campurile goale; pretul si titlul nu se schimba">
+                  <i class="fas fa-fill-drip me-1"></i>Completeaza campurile lipsa ({{ stats.fields_missing }} produse)
+                </button>
+                {% endif %}
                 {% if stats.scraped > 0 %}
-                <a href="{{ url_for('products.list_view') }}" class="btn btn-outline-primary btn-sm btn-pill w-100">
+                <a href="{{ url_for('products.list_view', competitor=competitor.internal_code) }}" class="btn btn-outline-primary btn-sm btn-pill w-100">
                   <i class="fas fa-list me-1"></i>Vezi produsele scraped ({{ stats.scraped }})
                 </a>
                 {% endif %}
@@ -591,10 +621,10 @@
       <div class="d-flex align-items-center justify-content-between mb-1">
         <span class="fw-semibold text-muted"><i class="fas fa-terminal me-1"></i>Log live</span>
         <div class="d-flex gap-2 align-items-center">
-          <span id="log-line-count" class="badge bg-secondary" style="font-size:.65rem;">0 linii</span>
+          <span id="log-line-count" class="badge bg-secondary" style="font-size:0.75rem;">0 linii</span>
           <button type="button" class="btn btn-sm btn-soft btn-pill py-0 px-2"
                   onclick="document.getElementById('progress-log').innerHTML='';document.getElementById('log-line-count').textContent='0 linii';" title="Sterge log">
-            <i class="fas fa-trash-alt" style="font-size:.7rem;"></i>
+            <i class="fas fa-trash-alt" style="font-size:0.75rem;"></i>
           </button>
         </div>
       </div>
@@ -627,27 +657,6 @@
   </div>{# /tab-run #}
 
 </div>{# /tab-content #}
-
-{# ── Modal log job ── #}
-<div class="modal fade" id="modal-job-log" tabindex="-1">
-  <div class="modal-dialog modal-lg modal-dialog-scrollable">
-    <div class="modal-content">
-      <div class="modal-header py-2">
-        <h6 class="modal-title mb-0">
-          <i class="fas fa-terminal me-2"></i>Log job: <code id="modal-job-id"></code>
-        </h6>
-        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-      </div>
-      <div class="modal-body p-0">
-        <div id="modal-job-log-content"
-             class="bg-dark text-light p-3"
-             style="font-size:.74rem;font-family:monospace;line-height:1.6;min-height:200px;">
-          <span class="text-muted">Se incarca...</span>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
 
 <style>
 @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.4} }
@@ -955,7 +964,7 @@ function loadUrls(page) {
           <div class="d-flex align-items-center gap-1">
             <a href="${escHtml(u.url)}" target="_blank" rel="noopener noreferrer" class="small text-truncate url-link" title="${escHtml(u.url)}">${escHtml(u.url)}</a>
             <button type="button" class="btn btn-outline-secondary btn-sm btn-pill flex-shrink-0 copy-btn"
-                    style="padding:1px 6px;font-size:.7rem;"
+                    style="padding:1px 6px;font-size:0.75rem;"
                     data-url="${escHtml(u.url)}" onclick="copyUrl(this)" title="Copiaza URL">
               <i class="fas fa-copy"></i>
             </button>
@@ -965,7 +974,7 @@ function loadUrls(page) {
         <td>${badge[u.status] || u.status}</td>
         <td class="small cell-secondary">
           ${u.product_title
-            ? `<span class="text-success">${escHtml(u.product_title.substring(0,45))}</span><br><code class="text-muted" style="font-size:.68rem;">${escHtml(u.product_sku||'')}</code>`
+            ? `<span class="text-success">${escHtml(u.product_title.substring(0,45))}</span><br><code class="text-muted" style="font-size:0.75rem;">${escHtml(u.product_sku||'')}</code>`
             : '<span class="text-muted">&mdash;</span>'}
         </td>
         <td class="small text-muted cell-secondary">${u.scraped_at ? u.scraped_at.substring(0,16).replace('T',' ') : '&mdash;'}</td>
@@ -1038,7 +1047,7 @@ function loadMoreUrls() {
           <div class="d-flex align-items-center gap-1">
             <a href="${escHtml(u.url)}" target="_blank" rel="noopener noreferrer" class="small text-truncate url-link" title="${escHtml(u.url)}">${escHtml(u.url)}</a>
             <button type="button" class="btn btn-outline-secondary btn-sm btn-pill flex-shrink-0 copy-btn"
-                    style="padding:1px 6px;font-size:.7rem;"
+                    style="padding:1px 6px;font-size:0.75rem;"
                     data-url="${escHtml(u.url)}" onclick="copyUrl(this)" title="Copiaza URL">
               <i class="fas fa-copy"></i>
             </button>
@@ -1048,7 +1057,7 @@ function loadMoreUrls() {
         <td>${badge[u.status] || u.status}</td>
         <td class="small cell-secondary">
           ${u.product_title
-            ? `<span class="text-success">${escHtml(u.product_title.substring(0,45))}</span><br><code class="text-muted" style="font-size:.68rem;">${escHtml(u.product_sku||'')}</code>`
+            ? `<span class="text-success">${escHtml(u.product_title.substring(0,45))}</span><br><code class="text-muted" style="font-size:0.75rem;">${escHtml(u.product_sku||'')}</code>`
             : '<span class="text-muted">&mdash;</span>'}
         </td>
         <td class="small text-muted cell-secondary">${u.scraped_at ? u.scraped_at.substring(0,16).replace('T',' ') : '&mdash;'}</td>
@@ -1203,12 +1212,12 @@ function cleanMediaUrls(btn) {
 }
 
 // ── AUTO-DISCOVER ──────────────────────────────────────────────────────────
-const FIELD_MAP = { title:'sel_title', pret:'sel_pret', sku:'sel_sku', brand:'sel_brand', descriere:'sel_descriere', categorie:'sel_categorie' };
-const FIELD_LABEL = { title:'Titlu', pret:'Pret', sku:'SKU', brand:'Brand', descriere:'Descriere', categorie:'Categorie' };
+const FIELD_MAP = { title:'sel_title', pret:'sel_pret', sku:'sel_sku', brand:'sel_brand', descriere:'sel_descriere', categorie:'sel_categorie', imagine:'sel_imagine' };
+const FIELD_LABEL = { title:'Titlu', pret:'Pret', sku:'SKU', brand:'Brand', descriere:'Descriere', categorie:'Categorie', imagine:'Imagine' };
 const SRC_BADGE = {
-  metadata:'<span class="badge bg-warning text-dark ms-1" style="font-size:.58rem;">META</span>',
-  structured:'<span class="badge bg-success ms-1" style="font-size:.58rem;">JSON-LD</span>',
-  css:'<span class="badge bg-info text-dark ms-1" style="font-size:.58rem;">CSS</span>'
+  metadata:'<span class="badge bg-warning text-dark ms-1" style="font-size:0.75rem;">META</span>',
+  structured:'<span class="badge bg-success ms-1" style="font-size:0.75rem;">JSON-LD</span>',
+  css:'<span class="badge bg-info text-dark ms-1" style="font-size:0.75rem;">CSS</span>'
 };
 window._discovered = {};
 
@@ -1330,7 +1339,7 @@ function discoverSelectors() {
       const val = res?.value
         ? `<span class="text-success" style="font-size:.75rem;" title="${res.value}">${res.value.substring(0,55)}${res.value.length>55?'…':''}</span>`
         : '<span class="text-muted" style="font-size:.75rem;">&mdash;</span>';
-      let btns = '<span class="text-muted" style="font-size:.72rem;">Negasit</span>';
+      let btns = '<span class="text-muted" style="font-size:0.75rem;">Negasit</span>';
       if (res?.candidates?.length) {
         btns = res.candidates.map(c => {
           const preview = (c.preview || '').substring(0,100).replace(/"/g,'&quot;');
@@ -1338,12 +1347,12 @@ function discoverSelectors() {
             // Candidat din date structurate (JSON-LD/microdata) &mdash; fara selector CSS
             const srcLabel = c.source === 'structured' ? 'JSON-LD' : (c.source || 'meta');
             return `<span class="badge rounded-pill me-1 mb-1"
-              style="font-size:.68rem;background:rgba(25,135,84,0.12);color:#146c43;border:1px solid rgba(25,135,84,0.3);"
+              style="font-size:0.75rem;background:rgba(25,135,84,0.12);color:#146c43;border:1px solid rgba(25,135,84,0.3);"
               title="${preview}">${srcLabel}: ${(c.preview||'').substring(0,40)}</span>`;
           }
           const sel = c.selector.replace(/\\/g,'\\\\').replace(/`/g,'\\`');
           return `<button type="button" class="btn btn-sm btn-outline-primary btn-pill me-1 mb-1"
-            style="font-size:.68rem;font-family:monospace;padding:1px 7px;"
+            style="font-size:0.75rem;font-family:monospace;padding:1px 7px;"
             onclick="applySelector('${inputId}',\`${sel}\`,this)"
             title="${preview}">${c.selector}</button>`;
         }).join('');
@@ -1429,7 +1438,9 @@ function testSingleSelector(fieldName) {
   .then(r => r.json())
   .then(data => {
     const field = fieldName.replace('sel_','');
-    const val = data[field];
+    const key = field === 'stoc' ? 'disponibilitate' : field;
+    let val = data[key];
+    if (val && typeof val === 'object') val = Object.entries(val).slice(0, 8).map(([k, v]) => `${k}: ${v}`).join('; ');
     const sourceKey = field === 'categorie' ? 'categorie_sursa' : (field === 'brand' ? 'brand_sursa' : null);
     const source = sourceKey && data[sourceKey] ? ` (sursa: ${data[sourceKey]})` : '';
     alert(val ? `✓ ${field}: ${val}${source}` : `✗ ${field}: negasit`);
@@ -1442,6 +1453,7 @@ function syncSelectorsToAntiblock() {
     'sel_sku': 'ab-sel_sku', 'sel_title': 'ab-sel_title',
     'sel_pret': 'ab-sel_pret', 'sel_brand': 'ab-sel_brand',
     'sel_descriere': 'ab-sel_descriere', 'sel_categorie': 'ab-sel_categorie',
+    'sel_imagine': 'ab-sel_imagine',
   };
   for (const [srcId, dstId] of Object.entries(map)) {
     const src = document.getElementById(srcId);
@@ -1460,12 +1472,14 @@ document.querySelectorAll('.selector-input').forEach(el => {
 syncSelectorsToAntiblock();
 
 // ── SCRAPING JOB: start ────────────────────────────────────────────────────
-function startJob() {
+function startJob(mode) {
+  if (mode === 'fields' && !confirm('Completezi campurile goale ale produselor deja scanate (imagine, descriere, categorie, unitate, stoc, GTIN, specificatii)? Se deschid paginile una cate una; pretul si titlul nu se schimba.')) return;
+  if (mode === 'images' && !confirm('Scanezi doar imaginile produselor deja scanate? Se deschid paginile una cate una; pretul si celelalte date nu se schimba.')) return;
   const includeErrors = document.getElementById('chk-include-errors')?.checked || false;
   const randomOrder   = document.getElementById('chk-random-order')?.checked || false;
   fetch(`/scraping/${CODE}/start`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ include_errors: includeErrors, random_order: randomOrder })
+    body: JSON.stringify({ include_errors: includeErrors, random_order: randomOrder, mode: (mode === 'images' || mode === 'fields') ? mode : 'full' })
   })
   .then(r => r.json())
   .then(data => {
@@ -1769,11 +1783,11 @@ function loadJobHistory() {
           <div class="d-flex flex-wrap gap-1">
             <button type="button" class="btn btn-sm btn-soft btn-pill py-0 px-2"
                     onclick="showJobLog('${j.job_id}')" title="Vezi log">
-              <i class="fas fa-terminal" style="font-size:.7rem;"></i>
+              <i class="fas fa-terminal" style="font-size:0.75rem;"></i>
             </button>
             <button type="button" class="btn btn-sm btn-outline-danger btn-pill py-0 px-2"
                     onclick="deleteJobHistory('${j.job_id}')" title="Sterge acest job">
-              <i class="fas fa-trash-alt" style="font-size:.7rem;"></i>
+              <i class="fas fa-trash-alt" style="font-size:0.75rem;"></i>
             </button>
           </div>
         </td>
@@ -1886,4 +1900,25 @@ document.addEventListener('DOMContentLoaded', () => {
 </script>
 {% endblock %}
 
-
+{% block modals %}
+{# ── Modal log job ── #}
+<div class="modal fade" id="modal-job-log" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <h6 class="modal-title mb-0">
+          <i class="fas fa-terminal me-2"></i>Log job: <code id="modal-job-id"></code>
+        </h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Închide"></button>
+      </div>
+      <div class="modal-body p-0">
+        <div id="modal-job-log-content"
+             class="bg-dark text-light p-3"
+             style="font-size:0.75rem;font-family:monospace;line-height:1.6;min-height:200px;">
+          <span class="text-muted">Se incarca...</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

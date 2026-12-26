@@ -1,6 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Produs #{{ product.id }} | Scan Pret{% endblock %}
 
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/products/product-image.css') }}">
+{% endblock %}
+
 {% block content %}
 
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
@@ -45,30 +49,74 @@
           <table class="table table-sm mb-0">
             <tbody>
               <tr>
-                <td class="text-muted ps-3" style="width:120px;">SKU</td>
+                <th scope="row" class="fw-normal text-muted ps-3" style="width:120px;">SKU</th>
                 <td><code class="bg-light px-2 py-1 rounded" id="v-sku">{{ product.sku }}</code></td>
               </tr>
               <tr>
-                <td class="text-muted ps-3">Titlu</td>
+                <th scope="row" class="fw-normal text-muted ps-3">Titlu</th>
                 <td><strong id="v-title">{{ product.title }}</strong></td>
               </tr>
+              {% if product.image_url %}
               <tr>
-                <td class="text-muted ps-3">Brand</td>
+                <th scope="row" class="fw-normal text-muted ps-3">Imagine</th>
+                <td>
+                  <a class="prod-image-frame" href="{{ product.image_url }}" target="_blank" rel="noopener noreferrer">
+                    <img class="prod-image" src="{{ product.image_url }}" alt="Imagine produs: {{ product.title[:80] }}" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+                  </a>
+                </td>
+              </tr>
+              {% else %}
+              <tr>
+                <th scope="row" class="fw-normal text-muted ps-3">Imagine</th>
+                <td class="text-muted small">Nu a fost preluată încă. Din <a href="{{ url_for('activity.index') }}">Activitate</a> poți porni „Imagini” pentru sursa produsului; se citesc doar imaginile, nu și prețurile.</td>
+              </tr>
+              {% endif %}
+              <tr>
+                <th scope="row" class="fw-normal text-muted ps-3">Brand</th>
                 <td id="v-brand">{{ product.brand or '—' }}</td>
               </tr>
               <tr>
-                <td class="text-muted ps-3">Pret</td>
+                <th scope="row" class="fw-normal text-muted ps-3">Pret</th>
                 <td>
                   {% if product.pret %}
-                    <strong id="v-pret">{{ "%.2f"|format(product.pret) }}</strong> lei
+                    <strong id="v-pret">{{ "%.2f"|format(product.pret) }}</strong> {{ 'lei' if not product.moneda or product.moneda == 'RON' else product.moneda }}{% if product.unitate %} <span class="text-muted">/ {{ product.unitate }}</span>{% endif %}
+                    {% if product.pret_vechi and product.pret_vechi > product.pret %}
+                      <del class="text-muted ms-2" title="Pret inainte de reducere">{{ "%.2f"|format(product.pret_vechi) }}</del>
+                    {% endif %}
                   {% else %}
                     <span id="v-pret" class="text-muted">—</span>
                   {% endif %}
                 </td>
               </tr>
+              <tr>
+                <th scope="row" class="fw-normal text-muted ps-3">Disponibilitate</th>
+                <td>
+                  {% set stock_labels = {'in_stock': ('In stoc', 'bg-success'), 'out_of_stock': ('Stoc epuizat', 'bg-secondary'), 'preorder': ('Precomanda', 'bg-info'), 'backorder': ('La comanda', 'bg-info'), 'discontinued': ('Retras', 'bg-secondary')} %}
+                  {% if product.disponibilitate in stock_labels %}
+                    <span class="badge {{ stock_labels[product.disponibilitate][1] }}">{{ stock_labels[product.disponibilitate][0] }}</span>
+                  {% else %}<span class="text-muted">—</span>{% endif %}
+                </td>
+              </tr>
+              <tr>
+                <th scope="row" class="fw-normal text-muted ps-3">Categorie</th>
+                <td>{{ product.categorie or '—' }}</td>
+              </tr>
+              {% if product.gtin or product.mpn %}
+              <tr>
+                <th scope="row" class="fw-normal text-muted ps-3">Coduri</th>
+                <td>
+                  {% if product.gtin %}<span class="me-3">GTIN <code>{{ product.gtin }}</code></span>{% endif %}
+                  {% if product.mpn %}<span>MPN <code>{{ product.mpn }}</code></span>{% endif %}
+                </td>
+              </tr>
+              {% endif %}
+              <tr>
+                <th scope="row" class="fw-normal text-muted ps-3">Ultima scanare</th>
+                <td>{% if product.imported_at %}{{ product.imported_at.strftime('%d.%m.%Y %H:%M') }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+              </tr>
               {% if product.pret_preluat %}
               <tr>
-                <td class="text-muted ps-3">Pret preluat</td>
+                <th scope="row" class="fw-normal text-muted ps-3">Pret preluat</th>
                 <td>
                   <span class="badge bg-info">{{ "%.2f"|format(product.pret_preluat) }} lei</span>
                   {% if product.pret_preluat_sursa %}
@@ -78,7 +126,7 @@
               </tr>
               {% endif %}
               <tr>
-                <td class="text-muted ps-3">Competitor</td>
+                <th scope="row" class="fw-normal text-muted ps-3">Competitor</th>
                 <td>
                   <span class="association-pill">{{ product.cod_competitor }}</span>
                   {% if competitor_lookup.get(product.cod_competitor) %}
@@ -88,7 +136,7 @@
               </tr>
               {% if product.url %}
               <tr>
-                <td class="text-muted ps-3">URL</td>
+                <th scope="row" class="fw-normal text-muted ps-3">URL</th>
                 <td>
                   <a href="{{ product.url }}" target="_blank" rel="noopener noreferrer"
                      class="btn btn-xs btn-soft btn-pill">
@@ -99,8 +147,26 @@
               {% endif %}
               {% if product.descriere %}
               <tr>
-                <td class="text-muted ps-3">Descriere</td>
-                <td><small class="text-muted">{{ product.descriere[:300] }}{% if product.descriere|length > 300 %}…{% endif %}</small></td>
+                <th scope="row" class="fw-normal text-muted ps-3">Descriere</th>
+                <td>
+                  <small class="text-muted">{{ product.descriere[:300] }}{% if product.descriere|length > 300 %}…{% endif %}</small>
+                  {% if product.descriere|length > 300 %}
+                    <details class="mt-1"><summary class="small">Descrierea completa</summary><small class="text-muted">{{ product.descriere }}</small></details>
+                  {% endif %}
+                </td>
+              </tr>
+              {% endif %}
+              {% set specs = product.specificatii_dict() %}
+              {% if specs %}
+              <tr>
+                <th scope="row" class="fw-normal text-muted ps-3">Specificatii</th>
+                <td>
+                  <dl class="prod-specs mb-0">
+                    {% for name, value in specs.items() %}
+                      <dt>{{ name }}</dt><dd>{{ value }}</dd>
+                    {% endfor %}
+                  </dl>
+                </td>
               </tr>
               {% endif %}
             </tbody>
@@ -112,31 +178,31 @@
         <div id="edit-mode" class="d-none p-3">
           <div class="row g-3">
             <div class="col-md-6">
-              <label class="edit-label">SKU</label>
+              <label class="edit-label" for="e-sku">SKU</label>
               <input type="text" class="form-control form-control-sm" id="e-sku" value="{{ product.sku }}">
             </div>
             <div class="col-md-6">
-              <label class="edit-label">Brand</label>
+              <label class="edit-label" for="e-brand">Brand</label>
               <input type="text" class="form-control form-control-sm" id="e-brand" value="{{ product.brand or '' }}">
             </div>
             <div class="col-12">
-              <label class="edit-label">Titlu</label>
+              <label class="edit-label" for="e-title">Titlu</label>
               <input type="text" class="form-control form-control-sm" id="e-title" value="{{ product.title }}">
             </div>
             <div class="col-md-4">
-              <label class="edit-label">Pret</label>
+              <label class="edit-label" for="e-pret">Pret</label>
               <input type="number" step="0.01" class="form-control form-control-sm" id="e-pret" value="{{ product.pret or '' }}">
             </div>
             <div class="col-md-4">
               <label class="edit-label">Alerta pret <span class="text-muted fw-normal">(≤)</span></label>
-              <input type="number" step="0.01" class="form-control form-control-sm" id="e-pret-alerta" value="{{ product.pret_alerta or '' }}">
+              <input type="number" step="0.01" class="form-control form-control-sm" id="e-pret-alerta" aria-label="Preț de alertă" value="{{ product.pret_alerta or '' }}">
             </div>
             <div class="col-12">
-              <label class="edit-label">URL</label>
+              <label class="edit-label" for="e-url">URL</label>
               <input type="url" class="form-control form-control-sm" id="e-url" value="{{ product.url or '' }}" placeholder="https://...">
             </div>
             <div class="col-12">
-              <label class="edit-label">Descriere</label>
+              <label class="edit-label" for="e-descriere">Descriere</label>
               <input type="text" class="form-control form-control-sm" id="e-descriere" value="{{ product.descriere or '' }}">
             </div>
           </div>
@@ -446,6 +512,6 @@ document.getElementById('btn-scrape')?.addEventListener('click', async function(
   }
 });
 </script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='vendor/chartjs-4.4.3/chart.umd.min.js') }}"></script>
 
 {% endblock %}

@@ -25,6 +25,12 @@
   </form>
 
   <div class="topbar-actions">
+    {% set _act = activity_summary or {} %}
+    <a class="btn btn-soft btn-pill activity-pill{% if _act.stuck %} is-warn{% elif _act.active %} is-live{% endif %}"
+       data-activity-pill data-count-url="{{ url_for('activity.count') }}" href="{{ url_for('activity.index') }}"
+       title="Procese active și ce așteaptă o decizie">
+      <span class="activity-dot" aria-hidden="true"></span><span class="activity-pill-text">{% if _act.active %}{{ _act.active }} în curs{% else %}Activitate{% endif %}</span>
+    </a>
     <a class="btn btn-soft btn-pill" href="{{ url_for('competitors.index') }}">Competitori</a>
     <a class="btn btn-primary btn-pill" href="{{ url_for('import_export.import_view') }}">Import CSV</a>
     <a class="btn btn-soft btn-pill" href="{{ url_for('products.list_view') }}">Produse</a>

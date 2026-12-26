@@ -43,15 +43,15 @@
 <div class="card mb-3">
   <div class="card-body py-2">
     <form method="get" class="d-flex align-items-center gap-2 flex-wrap">
-      <label class="small fw-bold text-muted mb-0">Status:</label>
-      <select name="status" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+      <label class="small fw-bold text-muted mb-0" for="f-status">Status:</label>
+      <select id="f-status" name="status" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
         <option value="" {% if not status_filter %}selected{% endif %}>Toate</option>
         <option value="pending"   {% if status_filter == 'pending'   %}selected{% endif %}>In asteptare</option>
         <option value="confirmed" {% if status_filter == 'confirmed' %}selected{% endif %}>Confirmate</option>
         <option value="rejected"  {% if status_filter == 'rejected'  %}selected{% endif %}>Respinse</option>
       </select>
-      <label class="small fw-bold text-muted mb-0 ms-2">Scor minim:</label>
-      <select name="min_score" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+      <label class="small fw-bold text-muted mb-0 ms-2" for="f-min-score">Scor minim:</label>
+      <select id="f-min-score" name="min_score" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
         <option value="0"    {% if min_score_filter == 0 %}selected{% endif %}>Toate scorurile</option>
         <option value="0.5"  {% if min_score_filter == 0.5 %}selected{% endif %}>&ge; 50%</option>
         <option value="0.7"  {% if min_score_filter == 0.7 %}selected{% endif %}>&ge; 70%</option>
@@ -120,7 +120,7 @@
           <td>
             {% if src %}
               <div class="fw-semibold small">{{ src.title[:55] }}{% if src.title|length > 55 %}…{% endif %}</div>
-              <div class="text-muted" style="font-size:.72rem;">
+              <div class="text-muted" style="font-size:0.75rem;">
                 <code>{{ src.sku }}</code>
                 <span class="ms-1">{{ comp_map.get(src.cod_competitor, src.cod_competitor) }}</span>
               </div>
@@ -131,7 +131,7 @@
           <td>
             {% if cnd %}
               <div class="fw-semibold small">{{ cnd.title[:55] }}{% if cnd.title|length > 55 %}…{% endif %}</div>
-              <div class="text-muted" style="font-size:.72rem;">
+              <div class="text-muted" style="font-size:0.75rem;">
                 <code>{{ cnd.sku }}</code>
                 <span class="ms-1">{{ comp_map.get(cnd.cod_competitor, cnd.cod_competitor) }}</span>
                 {% if cnd.pret %}· <strong>{{ '%.2f'|format(cnd.pret) }} lei</strong>{% endif %}
@@ -146,7 +146,7 @@
           <td class="cell-secondary">
             {% for label, val in breakdown.items() %}
               <span class="badge rounded-pill me-1 mb-1"
-                    style="background:rgba(47,128,237,0.10);color:#1d4ed8;font-size:.68rem;"
+                    style="background:rgba(47,128,237,0.10);color:#1d4ed8;font-size:0.75rem;"
                     title="{{ '%.0f'|format(val * 100) }}%">
                 {{ label }}
               </span>

@@ -105,24 +105,24 @@
     <form method="post" action="{{ url_for('catalog.target_add') }}" class="row g-2 align-items-end">
       {{ csrf() }}
       <div class="col-md-3">
-        <label class="form-label small fw-bold">Categoria noastră</label>
-        <select name="category_id" class="form-select form-select-sm" required>
+        <label class="form-label small fw-bold" for="f-category-id">Categoria noastră</label>
+        <select id="f-category-id" name="category_id" class="form-select form-select-sm" required>
           {% for category in d.categories %}<option value="{{ category.id }}">{{ category.path }}</option>{% endfor %}
         </select>
       </div>
       <div class="col-md-2">
-        <label class="form-label small fw-bold">Site</label>
-        <select name="competitor_id" class="form-select form-select-sm" required>
+        <label class="form-label small fw-bold" for="f-competitor-id">Site</label>
+        <select id="f-competitor-id" name="competitor_id" class="form-select form-select-sm" required>
           {% for row in d.sources %}<option value="{{ row.competitor.id }}">{{ row.competitor.internal_code }} · {{ row.competitor.display_name }}</option>{% endfor %}
         </select>
       </div>
       <div class="col-md-4">
-        <label class="form-label small fw-bold">URL-ul paginii de pe site</label>
-        <input type="url" name="url" class="form-control form-control-sm" placeholder="https://site.ro/categorie/pompe-submersibile/" required>
+        <label class="form-label small fw-bold" for="f-url">URL-ul paginii de pe site</label>
+        <input id="f-url" type="url" name="url" class="form-control form-control-sm" placeholder="https://site.ro/categorie/pompe-submersibile/" required>
       </div>
       <div class="col-md-1">
-        <label class="form-label small fw-bold">Tip</label>
-        <select name="kind" class="form-select form-select-sm">{% for kind in d.target_kinds %}<option value="{{ kind }}">{{ kind }}</option>{% endfor %}</select>
+        <label class="form-label small fw-bold" for="f-kind">Tip</label>
+        <select id="f-kind" name="kind" class="form-select form-select-sm">{% for kind in d.target_kinds %}<option value="{{ kind }}">{{ kind }}</option>{% endfor %}</select>
       </div>
       <div class="col-md-2"><button class="btn btn-primary btn-pill btn-sm w-100" type="submit">Adaugă</button></div>
     </form>

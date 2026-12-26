@@ -7,6 +7,7 @@ Reguli:
   notificarea „Alerta pret” (ca la rescanarea manuală și la importul CSV);
 - SKU-ul de rezervă este stabil (codul sursei și ID-ul URL-ului), nu depinde de ordinea scanării.
 """
+import json
 from datetime import datetime
 
 from app.extensions import db
@@ -19,6 +20,46 @@ SOURCE_LABEL = "scraping"
 
 def fallback_sku(competitor_code, scraping_url_id):
     return f"sc-{competitor_code.lower()}-{scraping_url_id}"
+
+
+def _apply_comparison_fields(product, result):
+    """Câmpurile pentru comparare: se salvează ce a găsit scanarea, fără să șteargă ce se știa deja.
+
+    Prețul vechi urmează prețul curent: dacă pagina are preț și nu mai are preț vechi, reducerea s-a încheiat și
+    prețul vechi se șterge; pe o pagină fără preț (de exemplu stoc epuizat) rămâne cel cunoscut.
+    """
+    for field in ("moneda", "unitate", "disponibilitate", "gtin", "mpn"):
+        if result.get(field):
+            setattr(product, field, result[field])
+    if result.get("specificatii"):
+        product.specificatii = json.dumps(result["specificatii"], ensure_ascii=False)
+    if result.get("pret_vechi") is not None:
+        product.pret_vechi = result["pret_vechi"]
+    elif result.get("pret") is not None:
+        product.pret_vechi = None
+
+
+_FILL_FIELDS = (("imagine", "image_url", "imagine"), ("descriere", "descriere", "descriere"),
+                ("categorie", "categorie", "categorie"), ("moneda", "moneda", "moneda"),
+                ("unitate", "unitate", "unitate"), ("disponibilitate", "disponibilitate", "stoc"),
+                ("gtin", "gtin", "GTIN"), ("mpn", "mpn", "MPN"))
+
+
+def fill_missing_fields(product, result):
+    """Completează doar câmpurile GOALE ale unui produs deja scanat, din rezultatul unei pagini.
+
+    Nu schimbă niciodată prețul, titlul, SKU-ul, brandul sau istoricul de preț și nu suprascrie o valoare existentă.
+    Întoarce lista câmpurilor completate (etichete în română); apelantul face commit.
+    """
+    filled = []
+    for key, attr, label in _FILL_FIELDS:
+        if result.get(key) and not getattr(product, attr):
+            setattr(product, attr, result[key])
+            filled.append(label)
+    if result.get("specificatii") and not product.specificatii:
+        product.specificatii = json.dumps(result["specificatii"], ensure_ascii=False)
+        filled.append("specificatii")
+    return filled
 
 
 def store_scrape_result(competitor_code, scraping_url, result, import_ts):
@@ -48,14 +89,18 @@ def store_scrape_result(competitor_code, scraping_url, result, import_ts):
             existing.descriere = result["descriere"]
         if result.get("categorie"):
             existing.categorie = result["categorie"]
+        if result.get("imagine"):
+            existing.image_url = result["imagine"]
+        _apply_comparison_fields(existing, result)
         existing.imported_at = import_ts
         product, info["action"] = existing, "actualizat"
     else:
         product = CompetitorProduct(
             cod_competitor=competitor_code, sku=sku, title=result["title"], pret=new_price,
             brand=result.get("brand"), descriere=result.get("descriere"), categorie=result.get("categorie"),
-            url=scraping_url.url, imported_at=import_ts,
+            url=scraping_url.url, imported_at=import_ts, image_url=result.get("imagine"),
         )
+        _apply_comparison_fields(product, result)
         db.session.add(product)
         db.session.flush()
         info["action"] = "inserat"

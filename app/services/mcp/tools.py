@@ -28,7 +28,8 @@ from app.services import settings_service
 from app.services.mcp.access import AGENT_USERNAME, scope_allows
 from app.services.mcp.internal import InternalClient
 
-SELECTOR_FIELDS = ("sku", "title", "pret", "brand", "descriere", "categorie")
+SELECTOR_FIELDS = ("sku", "title", "pret", "brand", "descriere", "categorie", "imagine",
+                   "unitate", "stoc", "pret_vechi", "specificatii")
 
 
 class ToolError(ValueError):
@@ -153,10 +154,13 @@ def _competitor(code: str) -> Competitor:
 
 def _product_dict(p: CompetitorProduct, full=False) -> dict:
     data = {"id": p.id, "source": p.cod_competitor, "sku": p.sku, "title": p.title, "price": p.pret,
-            "brand": p.brand, "category": p.categorie, "url": p.url,
+            "brand": p.brand, "category": p.categorie, "url": p.url, "image_url": p.image_url,
+            "currency": p.moneda, "old_price": p.pret_vechi, "unit": p.unitate, "availability": p.disponibilitate,
+            "gtin": p.gtin, "mpn": p.mpn,
             "imported_at": p.imported_at.isoformat() if p.imported_at else None}
     if full:
         data["description"] = p.descriere
+        data["specifications"] = p.specificatii_dict()
         data["price_alert"] = p.pret_alerta
     return data
 
@@ -413,7 +417,8 @@ def update_source(args, ctx):
 
 @tool("save_scraping_config", "Salvează configurarea scanării unei surse. Doar câmpurile trimise se schimbă. "
       "Selectorii: CSS sau „jsonld:camp”; categoria goală = automat din breadcrumb.",
-      {"code": S(), "selectors": S("object", "Chei: sku, title, pret, brand, descriere, categorie"),
+      {"code": S(), "selectors": S("object", "Chei: sku, title, pret, brand, descriere, categorie, imagine, unitate, stoc, pret_vechi, specificatii "
+        "(ultimele cinci opționale; gol = date structurate)"),
        "url_filter": S(description="Regex pe URL-urile de produs"), "delay": S("number"),
        "randomize_delay": S("boolean"), "timeout": S("integer"), "max_retries": S("integer"),
        "retry_delay": S("number"), "user_agent": S(), "respect_robots": S("boolean"),
@@ -504,12 +509,18 @@ def test_scrape_url(args, ctx):
 
 
 @tool("start_scraping_job", "Pornește scanarea URL-urilor în așteptare ale unei sursei (în fundal). Urmărește cu "
-      "scraping_job_status.", {"code": S(), "include_errors": S("boolean"), "random_order": S("boolean")},
+      "scraping_job_status. Cu mode=images scanează doar imaginea produselor deja scanate care nu au una "
+      "(nu schimbă prețul, titlul sau starea URL-urilor). Cu mode=fields completează doar câmpurile goale "
+      "(imagine, descriere, categorie, unitate, stoc, GTIN, specificații) ale produselor deja scanate.",
+      {"code": S(), "include_errors": S("boolean"), "random_order": S("boolean"),
+       "mode": S(description="full (implicit), images sau fields", enum=["full", "images", "fields"])},
       required=["code"], scope="operare", open_world=True)
 def start_scraping_job(args, ctx):
     code = _competitor(args["code"]).internal_code
-    return _internal(ctx, "POST", f"/scraping/{code}/start", json={
-        "include_errors": args.get("include_errors", False), "random_order": args.get("random_order", False)})
+    body = {"include_errors": args.get("include_errors", False), "random_order": args.get("random_order", False)}
+    if args.get("mode") in ("images", "fields"):
+        body["mode"] = args["mode"]
+    return _internal(ctx, "POST", f"/scraping/{code}/start", json=body)
 
 
 @tool("stop_scraping_job", "Oprește scanarea în curs a unei surse.", {"code": S()}, required=["code"],

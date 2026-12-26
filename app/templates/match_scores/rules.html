@@ -23,11 +23,11 @@
   <div class="card-body">
     <div class="row g-3">
       <div class="col-md-4">
-        <label class="form-label small fw-bold">Nume</label>
+        <label class="form-label small fw-bold" for="new-name">Nume</label>
         <input type="text" class="form-control form-control-sm" id="new-name" placeholder="ex: Similaritate SKU avansat">
       </div>
       <div class="col-md-3">
-        <label class="form-label small fw-bold">Tip regula</label>
+        <label class="form-label small fw-bold" for="new-type">Tip regula</label>
         <select class="form-select form-select-sm" id="new-type">
           <option value="sku_exact">sku_exact</option>
           <option value="sku_partial">sku_partial</option>
@@ -39,15 +39,15 @@
         </select>
       </div>
       <div class="col-md-2">
-        <label class="form-label small fw-bold">Greutate (0-1)</label>
+        <label class="form-label small fw-bold" for="new-weight">Greutate (0-1)</label>
         <input type="number" class="form-control form-control-sm" id="new-weight" value="0.5" min="0" max="1" step="0.05">
       </div>
       <div class="col-md-3">
-        <label class="form-label small fw-bold">Params JSON (optional)</label>
+        <label class="form-label small fw-bold" for="new-params">Params JSON (optional)</label>
         <input type="text" class="form-control form-control-sm" id="new-params" placeholder='{"threshold": 0.7}'>
       </div>
       <div class="col-12">
-        <label class="form-label small fw-bold">Descriere</label>
+        <label class="form-label small fw-bold" for="new-desc">Descriere</label>
         <input type="text" class="form-control form-control-sm" id="new-desc" placeholder="Descriere scurta a regulii">
       </div>
     </div>
@@ -84,7 +84,7 @@
         <tr id="rule-row-{{ rule.id }}">
           <td class="text-center">
             <div class="form-check form-switch mb-0 d-flex justify-content-center">
-              <input class="form-check-input" type="checkbox" role="switch"
+              <input aria-label="Activează regula {{ rule.name }}" class="form-check-input" type="checkbox" role="switch"
                      id="toggle-{{ rule.id }}"
                      {% if rule.is_active %}checked{% endif %}
                      onchange="toggleRule({{ rule.id }}, this)">
@@ -92,7 +92,7 @@
           </td>
           <td>
             <span class="fw-semibold small">{{ rule.name }}</span>
-            {% if rule.is_system %}<span class="badge bg-secondary ms-1" style="font-size:.65rem">★ sistem</span>{% endif %}
+            {% if rule.is_system %}<span class="badge bg-secondary ms-1" style="font-size:0.75rem">★ sistem</span>{% endif %}
           </td>
           <td><code class="small">{{ rule.rule_type }}</code></td>
           <td>
@@ -122,27 +122,6 @@
         {% endfor %}
       </tbody>
     </table>
-  </div>
-</div>
-
-<!-- Modal editare greutate -->
-<div class="modal fade" id="weight-modal" tabindex="-1">
-  <div class="modal-dialog modal-sm">
-    <div class="modal-content">
-      <div class="modal-header py-2">
-        <h6 class="modal-title mb-0">Modifica greutatea</h6>
-        <button type="button" class="btn-close btn-sm" data-bs-dismiss="modal"></button>
-      </div>
-      <div class="modal-body">
-        <input type="hidden" id="edit-rule-id">
-        <label class="form-label small fw-bold">Greutate (0.0 – 1.0)</label>
-        <input type="number" class="form-control" id="edit-weight" min="0" max="1" step="0.05">
-      </div>
-      <div class="modal-footer py-2">
-        <button class="btn btn-primary btn-sm btn-pill" onclick="saveWeight()">Salveaza</button>
-        <button class="btn btn-soft btn-sm btn-pill" data-bs-dismiss="modal">Anuleaza</button>
-      </div>
-    </div>
   </div>
 </div>
 
@@ -213,4 +192,27 @@ async function deleteRule(id, name) {
   else { alert((await res.json()).error || 'Eroare'); }
 }
 </script>
+{% endblock %}
+
+{% block modals %}
+<!-- Modal editare greutate -->
+<div class="modal fade" id="weight-modal" tabindex="-1">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <h6 class="modal-title mb-0">Modifica greutatea</h6>
+        <button type="button" class="btn-close btn-sm" data-bs-dismiss="modal" aria-label="Închide"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="edit-rule-id">
+        <label class="form-label small fw-bold" for="edit-weight">Greutate (0.0 – 1.0)</label>
+        <input type="number" class="form-control" id="edit-weight" min="0" max="1" step="0.05">
+      </div>
+      <div class="modal-footer py-2">
+        <button class="btn btn-primary btn-sm btn-pill" onclick="saveWeight()">Salveaza</button>
+        <button class="btn btn-soft btn-sm btn-pill" data-bs-dismiss="modal">Anuleaza</button>
+      </div>
+    </div>
+  </div>
+</div>
 {% endblock %}

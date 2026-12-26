@@ -7,7 +7,7 @@
 
 {% block content %}
 <div class="d-flex align-items-center gap-2 mb-3">
-  <a href="{{ url_for('scraping.config_view', code=competitor.internal_code) }}" class="btn btn-soft btn-sm btn-pill"><i class="fas fa-arrow-left"></i></a>
+  <a aria-label="Înapoi la configurarea scanării" href="{{ url_for('scraping.config_view', code=competitor.internal_code) }}" class="btn btn-soft btn-sm btn-pill"><i class="fas fa-arrow-left"></i></a>
   <h4 class="mb-0"><i class="fas fa-wand-magic-sparkles me-2"></i>Profil și optimizare — <code>{{ competitor.internal_code }}</code>
     <small class="text-muted fw-normal ms-1">{{ competitor.display_name }}</small></h4>
   <a class="ms-auto btn btn-soft btn-sm btn-pill" href="{{ url_for('site_profiles.library') }}"><i class="fas fa-book me-1"></i>Biblioteca de profiluri</a>
@@ -132,7 +132,7 @@
       <div class="card-body">
         <form method="post" action="{{ url_for('site_profiles.apply_profile', code=competitor.internal_code) }}" class="row g-2">
           {{ csrf() }}
-          <div class="col-12"><select class="form-select form-select-sm" name="profile">
+          <div class="col-12"><select aria-label="Profil de aplicat" class="form-select form-select-sm" name="profile">
             {% for c in choices %}<option value="{{ c.key }}" {% if detection and c.platform == detection.platform and c.kind == 'platformă' %}selected{% endif %}>{{ c.kind }} · {{ c.name }}</option>{% endfor %}
           </select></div>
           <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" id="p-filter" name="with_url_filter" value="1" checked>
@@ -154,9 +154,9 @@
         </div>
         <form method="post" action="{{ url_for('site_profiles.save_profile', code=competitor.internal_code) }}" class="row g-2">
           {{ csrf() }}<input type="hidden" name="quality" value="{{ evaluation_json }}">
-          <div class="col-md-6"><input type="text" class="form-control form-control-sm" name="name" placeholder="Nume profil" required maxlength="80"
+          <div class="col-md-6"><input aria-label="Nume profil" type="text" class="form-control form-control-sm" name="name" placeholder="Nume profil" required maxlength="80"
                value="{% if detection and detection.platform %}{{ platforms[detection.platform].label }} – {{ competitor.display_name }}{% endif %}"></div>
-          <div class="col-md-6"><input type="text" class="form-control form-control-sm" name="notes" placeholder="Note (opțional)" maxlength="255"></div>
+          <div class="col-md-6"><input aria-label="Note (opțional)" type="text" class="form-control form-control-sm" name="notes" placeholder="Note (opțional)" maxlength="255"></div>
           <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" id="s-over" name="overwrite" value="1">
             <label class="form-check-label small" for="s-over">Suprascrie dacă există deja</label></div></div>
           <div class="col-12"><button class="btn btn-soft btn-pill btn-sm" type="submit" {% if not ready %}disabled{% endif %}><i class="fas fa-save me-1"></i>Salvează în bibliotecă</button></div>

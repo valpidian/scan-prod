@@ -36,7 +36,7 @@
   {% for category, message in messages %}
     <div class="alert alert-{{ 'success' if category == 'success' else 'warning' }} alert-dismissible mb-4">
       {{ message }}
-      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Închide mesajul"></button>
     </div>
   {% endfor %}
 {% endwith %}
@@ -52,13 +52,13 @@
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
           <div class="mb-3">
-            <label class="form-label fw-semibold">Nume afisat</label>
-            <input type="text" name="display_name" class="form-control"
+            <label class="form-label fw-semibold" for="f-display-name">Nume afisat</label>
+            <input id="f-display-name" type="text" name="display_name" class="form-control"
                    value="{{ competitor.display_name }}" required>
           </div>
           <div class="mb-3">
-            <label class="form-label fw-semibold">Tip sursa</label>
-            <select name="source_type" class="form-select">
+            <label class="form-label fw-semibold" for="f-source-type">Tip sursa</label>
+            <select id="f-source-type" name="source_type" class="form-select">
               <option value="competitor" {% if competitor.source_type != 'own' %}selected{% endif %}>Competitor</option>
               <option value="own" {% if competitor.source_type == 'own' %}selected{% endif %}>Site propriu</option>
             </select>
@@ -72,13 +72,20 @@
                 <i class="fas fa-question-circle"></i>
               </a>
             </label>
-            <input type="text" name="price_selector" id="price_selector" autocapitalize="off" autocomplete="off" spellcheck="false"
+            <input aria-label="Selector CSS pentru preț" type="text" name="price_selector" id="price_selector" autocapitalize="off" autocomplete="off" spellcheck="false"
                    class="form-control font-monospace"
-                   value="{{ competitor.price_selector or '' }}"
+                   value="{{ selectors.price or '' }}"
                    placeholder="ex: .product-new-price, span[data-price], strong.Price">
             <div class="form-text">
               Elementul HTML care contine pretul pe pagina de produs a acestui competitor.
               Testeaza selectorul mai jos inainte de a-l salva.
+              Selectorii sunt aceiasi cu cei din
+              <a href="{{ url_for('scraping.config_view', code=competitor.internal_code) }}">Scanare site-uri</a>
+              {% if selectors.configured %}
+                ({{ selectors.count }} configurati: {{ selectors.fields|join(', ') }}).
+              {% else %}
+                (niciun selector configurat inca).
+              {% endif %}
             </div>
           </div>
 
@@ -107,7 +114,7 @@
           si verifica daca selectorul extrage corect pretul.
         </p>
         <div class="mb-3">
-          <label class="form-label small fw-semibold">URL pagina produs</label>
+          <label class="form-label small fw-semibold" for="test-url">URL pagina produs</label>
           <input type="url" id="test-url" class="form-control"
                  placeholder="https://{{ competitor.source_host }}/produs/...">
         </div>
@@ -116,8 +123,8 @@
             Selector CSS
             <span class="text-muted fw-normal">(optional — implicit cel de mai sus)</span>
           </label>
-          <input type="text" id="test-selector" class="form-control font-monospace" autocapitalize="off" autocomplete="off" spellcheck="false"
-                 value="{{ competitor.price_selector or '' }}"
+          <input aria-label="Selector CSS de încercat" type="text" id="test-selector" class="form-control font-monospace" autocapitalize="off" autocomplete="off" spellcheck="false"
+                 value="{{ selectors.price or '' }}"
                  placeholder="ex: .product-new-price">
         </div>
         <div class="d-flex align-items-center gap-3">
@@ -140,11 +147,11 @@
         <table class="table table-sm mb-0">
           <tbody>
             <tr>
-              <td class="ps-3 text-muted">Total produse importate</td>
+              <th scope="row" class="fw-normal ps-3 text-muted">Total produse importate</th>
               <td class="pe-3 text-end fw-bold">{{ stats.total }}</td>
             </tr>
             <tr>
-              <td class="ps-3 text-muted">Produse cu URL setat</td>
+              <th scope="row" class="fw-normal ps-3 text-muted">Produse cu URL setat</th>
               <td class="pe-3 text-end fw-bold">
                 {{ stats.cu_url }}
                 {% if stats.total > 0 %}
@@ -155,11 +162,11 @@
               </td>
             </tr>
             <tr>
-              <td class="ps-3 text-muted">Produse cu pret</td>
+              <th scope="row" class="fw-normal ps-3 text-muted">Produse cu pret</th>
               <td class="pe-3 text-end fw-bold">{{ stats.cu_pret }}</td>
             </tr>
             <tr>
-              <td class="ps-3 text-muted">Produse cu alerta pret activa</td>
+              <th scope="row" class="fw-normal ps-3 text-muted">Produse cu alerta pret activa</th>
               <td class="pe-3 text-end fw-bold">
                 {% if stats.cu_alerta > 0 %}
                   <span class="text-warning">{{ stats.cu_alerta }}</span>
@@ -177,7 +184,7 @@
     <div class="card">
       <div class="card-header">Actualizare preturi — Scraper</div>
       <div class="card-body">
-        {% if not competitor.price_selector %}
+        {% if not selectors.price %}
           <div class="alert alert-warning mb-3 py-2">
             <i class="fas fa-exclamation-triangle me-1"></i>
             Selectorul CSS nu este configurat. Seteaza-l mai intai.
@@ -196,7 +203,7 @@
         {% endif %}
 
         <button type="button" class="btn btn-primary btn-pill w-100" id="btn-scrape-all"
-                {% if not competitor.price_selector or stats.cu_url == 0 %}disabled{% endif %}>
+                {% if not selectors.price or stats.cu_url == 0 %}disabled{% endif %}>
           <i class="fas fa-sync-alt me-1"></i> Ruleaza scraper
         </button>
 

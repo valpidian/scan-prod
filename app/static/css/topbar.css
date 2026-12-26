@@ -1,0 +1,49 @@
+/*
+ * Antetul de pagină pe desktop (de la 992 px): căutarea rapidă pe primul rând, iar sub ea butoanele
+ * (Competitori, Import CSV, Produse, Setări, cont) grupate într-un panou mic. Sub 992 px antetul este cel din shell.css.
+ */
+@media (min-width: 992px) {
+  .topbar {
+    grid-template-columns: minmax(0, 0.8fr) minmax(480px, 1fr);
+    grid-template-areas: "copy search" "copy actions";
+    row-gap: 12px;
+  }
+
+  .topbar-copy { grid-area: copy; align-self: center; }
+  .topbar-search { grid-area: search; }
+
+  .topbar-actions {
+    grid-area: actions;
+    justify-self: stretch;
+    justify-content: flex-start;
+    gap: 6px;
+    padding: 8px 10px;
+    background: rgba(255, 255, 255, 0.72);
+    border: 1px solid var(--surface-border, rgba(15, 23, 42, 0.1));
+    border-radius: var(--radius-lg, 16px);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+  }
+
+  .topbar-actions .btn {
+    padding: 0.3rem 0.8rem;
+    font-size: 0.9rem;
+  }
+
+  /* Rolul rămâne în meniul contului; în panou doar numele, ca butoanele să încapă pe un rând */
+  .topbar-actions .dropdown-toggle .text-muted {
+    display: none;
+  }
+
+  .topbar-actions .btn.topbar-icon-btn {
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+  }
+}
+
+@media (min-width: 992px) and (max-width: 1250px) {
+  .topbar {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "copy" "search" "actions";
+  }
+}

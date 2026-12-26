@@ -236,6 +236,17 @@ def register_context_processors(app):
     from app.services.notification_service import recent_notifications, unread_notifications
 
     @app.context_processor
+    def inject_activity():
+        # Numărul de procese active, pentru indicatorul din antet (se reîmprospătează apoi din JS).
+        from flask import g
+
+        if not g.get("current_user"):
+            return {"activity_summary": None}
+        from app.services.activity_service import active_count
+
+        return {"activity_summary": active_count()}
+
+    @app.context_processor
     def inject_navigation():
         # Ordinea de lucru (meniul din stânga), pe faze. Descrierea fiecărui pas:
         # docs/project/Ghid_functional_SCAN-PROD.md; etapele: docs/project/Plan_etape_implementare.md.
@@ -300,8 +311,8 @@ def register_context_processors(app):
                 "phase": "2 · Compararea produselor",
                 "number": 8,
                 "title": "Asociere cu AI",
-                "subtitle": "Din pasul 5: selectezi produse → AI",
-                "url": None,
+                "subtitle": "Din Produse: bifezi produse → AI",
+                "url": url_for("products.list_view"),
                 "endpoints": {"products.ai_batch", "ai_association.associate"},
             },
             {

@@ -106,7 +106,7 @@ class StaticChecks(unittest.TestCase):
         html = (TEMPLATES / "scraping/config.html").read_text(encoding="utf-8")
         self.assertEqual(len(re.findall(r'<table class="[^"]*\btable-cards\b', html)), 3)
         self.assertRegex(html, r'<table class="table table-sm table-hover table-cards mb-0">\s*<thead class="table-light">\s*<tr>\s*<th style="width:36px;" data-label="Selecteaza">')
-        self.assertRegex(html, r'<table class="table table-sm table-cards mb-3" style="max-width:700px;">')
+        self.assertRegex(html, r'<table class="table table-sm table-cards mb-3">')
         self.assertRegex(html, r"<th>Job ID</th>")
 
     def test_scroll_only_tables_stay_inside_a_scroll_wrapper(self):
@@ -167,7 +167,7 @@ class StylesForLevel3(unittest.TestCase):
             self.assertIn(f":not({exempt})", selector[0])
 
     def test_settings_rules_beat_settings_css(self):
-        small = blocks_in(self.screens, "@media (max-width: 991.98px)")
+        small = blocks_in(self.screens, "@media (max-width: 1199.98px)")  # meniul Setărilor: bandă până la 1199,98 px
         self.assertRegex(small[".settings-shell .settings-nav a"][0], r"min-height\s*:\s*var\(--touch-min\)")
         phone = blocks_in(self.screens, "@media (max-width: 575.98px)")
         self.assertRegex(phone[".settings-shell .settings-kv"][0], r"grid-template-columns\s*:\s*minmax\(0,\s*1fr\)")

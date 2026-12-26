@@ -42,25 +42,25 @@
   <div class="card-body">
     <form method="get" class="row g-3 align-items-end">
       <div class="col-lg-5">
-        <label class="form-label small fw-bold text-muted">ID produse sursa</label>
-        <input type="text" name="source_ids" class="form-control form-control-sm"
+        <label class="form-label small fw-bold text-muted" for="f-source-ids">ID produse sursa</label>
+        <input id="f-source-ids" type="text" name="source_ids" class="form-control form-control-sm"
                value="{{ source_ids | join(',') }}"
                placeholder="ex: 101, 202, 303">
         <small class="text-muted">Separare cu virgula sau punct si virgula.</small>
       </div>
       <div class="col-lg-2">
-        <label class="form-label small fw-bold text-muted">Scor minim</label>
-        <input type="number" step="0.01" min="0" max="1" name="min_score"
+        <label class="form-label small fw-bold text-muted" for="f-min-score">Scor minim</label>
+        <input id="f-min-score" type="number" step="0.01" min="0" max="1" name="min_score"
                class="form-control form-control-sm" value="{{ min_score }}">
       </div>
       <div class="col-lg-2">
-        <label class="form-label small fw-bold text-muted">Max / produs</label>
-        <input type="number" min="1" max="100" name="per_source_limit"
+        <label class="form-label small fw-bold text-muted" for="f-per-source-limit">Max / produs</label>
+        <input id="f-per-source-limit" type="number" min="1" max="100" name="per_source_limit"
                class="form-control form-control-sm" value="{{ per_source_limit }}">
       </div>
       <div class="col-lg-3">
-        <label class="form-label small fw-bold text-muted">Competitori tinta experiment</label>
-        <select name="experiment_competitors" class="form-select form-select-sm" multiple size="4">
+        <label class="form-label small fw-bold text-muted" for="f-experiment-competitors">Competitori tinta experiment</label>
+        <select id="f-experiment-competitors" name="experiment_competitors" class="form-select form-select-sm" multiple size="4">
           {% for c in competitors %}
             <option value="{{ c.internal_code }}" {% if c.internal_code in experiment_competitors %}selected{% endif %}>
               {{ c.internal_code }}{% if c.display_name %} - {{ c.display_name }}{% endif %}
@@ -99,9 +99,9 @@
       {% for c in experiment_competitors %}
         <input type="hidden" name="experiment_competitors" value="{{ c }}">
       {% endfor %}
-      <input type="text" class="form-control form-control-sm" name="q" style="max-width:340px;"
+      <input aria-label="Caută după SKU, titlu sau brand" type="text" class="form-control form-control-sm" name="q" style="max-width:340px;"
              value="{{ selector_filters.q }}" placeholder="SKU, titlu, brand...">
-      <select name="competitor" class="form-select form-select-sm" style="width:auto;">
+      <select aria-label="Filtru competitor" name="competitor" class="form-select form-select-sm" style="width:auto;">
         <option value="">Toti competitorii</option>
         {% for c in competitors %}
           <option value="{{ c.internal_code }}" {% if selector_filters.competitor == c.internal_code %}selected{% endif %}>
@@ -109,7 +109,7 @@
           </option>
         {% endfor %}
       </select>
-      <select name="sort" class="form-select form-select-sm" style="width:auto;">
+      <select aria-label="Sortare" name="sort" class="form-select form-select-sm" style="width:auto;">
         <option value="title" {% if selector_filters.sort == 'title' %}selected{% endif %}>Titlu</option>
         <option value="sku" {% if selector_filters.sort == 'sku' %}selected{% endif %}>SKU</option>
         <option value="pret" {% if selector_filters.sort == 'pret' %}selected{% endif %}>Pret</option>
@@ -117,11 +117,11 @@
         <option value="score" {% if selector_filters.sort == 'score' %}selected{% endif %}>Scor</option>
         <option value="id" {% if selector_filters.sort == 'id' %}selected{% endif %}>ID</option>
       </select>
-      <select name="direction" class="form-select form-select-sm" style="width:auto;">
+      <select aria-label="Direcția sortării" name="direction" class="form-select form-select-sm" style="width:auto;">
         <option value="asc" {% if selector_filters.direction == 'asc' %}selected{% endif %}>Asc</option>
         <option value="desc" {% if selector_filters.direction == 'desc' %}selected{% endif %}>Desc</option>
       </select>
-      <select name="per_page" class="form-select form-select-sm" style="width:auto;">
+      <select aria-label="Produse pe pagină" name="per_page" class="form-select form-select-sm" style="width:auto;">
         {% for n in [50, 100, 200, 400] %}
           <option value="{{ n }}" {% if selector_per_page == n %}selected{% endif %}>{{ n }}/pagina</option>
         {% endfor %}
@@ -221,7 +221,7 @@
         <tr>
           <td class="cell-stack">
             <div class="fw-semibold small">{{ src.title[:65] }}{% if src.title|length > 65 %}...{% endif %}</div>
-            <div class="text-muted" style="font-size:.72rem;">
+            <div class="text-muted" style="font-size:0.75rem;">
               <a href="{{ url_for('products.detail', product_id=src.id) }}" class="text-decoration-none">#{{ src.id }}</a>
               <code class="ms-1">{{ src.sku }}</code>
               <span class="ms-1">{{ comp_map.get(src.cod_competitor, src.cod_competitor) }}</span>
@@ -229,7 +229,7 @@
           </td>
           <td class="cell-stack">
             <div class="fw-semibold small">{{ cnd.title[:65] }}{% if cnd.title|length > 65 %}...{% endif %}</div>
-            <div class="text-muted" style="font-size:.72rem;">
+            <div class="text-muted" style="font-size:0.75rem;">
               <a href="{{ url_for('products.detail', product_id=cnd.id) }}" class="text-decoration-none">#{{ cnd.id }}</a>
               <code class="ms-1">{{ cnd.sku }}</code>
               <span class="ms-1">{{ comp_map.get(cnd.cod_competitor, cnd.cod_competitor) }}</span>
@@ -242,7 +242,7 @@
           <td class="cell-secondary">
             {% for label, val in row.breakdown.items() %}
               <span class="badge rounded-pill me-1 mb-1"
-                    style="background:rgba(47,128,237,0.10);color:#1d4ed8;font-size:.68rem;"
+                    style="background:rgba(47,128,237,0.10);color:#1d4ed8;font-size:0.75rem;"
                     title="{{ '%.0f'|format(val * 100) }}%">
                 {{ label }}
               </span>

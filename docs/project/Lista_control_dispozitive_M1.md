@@ -101,8 +101,21 @@ sertarului pe un DOM simulat, nu aspectul.
 | 53 | Cu un job de scanare în curs: treci în altă aplicație 1 minut și revii; jurnalul live continuă | |
 | 54 | După o actualizare a aplicației, noua versiune apare după închiderea și redeschiderea ei | |
 
-## 9. Observații
+## 9. Conformitate și accesibilitate (M8)
 
-- Interfața mai are nevoie de internet pentru Bootstrap și Font Awesome (CDN) până la găzduirea lor locală.
+| # | Verificare | Rezultat |
+|---|---|---|
+| 55 | Cu tastatură (tabletă cu tastatură sau desktop): Tab de la începutul paginii: prima oprire e „Sari la conținut”, Enter duce la conținut | |
+| 56 | Pe fiecare ecran, Tab parcurge controalele în ordine logică, cu inel de focus vizibil, fără capcane; Escape închide modalele și focusul revine pe butonul care le-a deschis | |
+| 57 | Zoom 200 % (și textul mărit din setările telefonului): nimic nu se suprapune, nu apare derulare orizontală a paginii | |
+| 58 | Cititor de ecran (TalkBack sau VoiceOver) pe Produse, Revizuire și un formular: câmpurile se citesc cu numele lor, bifele de rând cu produsul | |
+| 59 | Lumină puternică în exterior: textul albastru mic (etichete, legături) se citește | |
+| 60 | „Reducere animații” activată în sistem: sertarul și barele nu se mai animează | |
+| 61 | Setări: meniul secțiunilor e o bandă pe un rând; se derulează cu degetul, secțiunea curentă apare centrată și rămâne lipită sub bara de sus la derulare | |
+| 62 | Setări → Domeniu și celelalte pagini de setări: niciun card tăiat la dreapta, adresele lungi trec pe rândul următor | |
+
+## 10. Observații
+
+- Bootstrap, Font Awesome și Chart.js se încarcă de pe server (nu de pe CDN); verifică că pictogramele apar și cu datele mobile.
 - Tabelele de diagnostic (Atelier AI, previzualizare mapare, diagnostic scanare, rezultate AI în masă) derulează orizontal.
 - Fiecare pagină se cercetează pentru derulare orizontală a întregii pagini; notează cele la care apare.

@@ -44,23 +44,23 @@
         <table class="table table-sm mb-0">
           <tbody>
             <tr>
-              <td class="text-muted" style="width:110px;">ID</td>
+              <th scope="row" class="fw-normal text-muted" style="width:110px;">ID</th>
               <td><code class="bg-light px-2 py-1 rounded">{{ source.id }}</code></td>
             </tr>
             <tr>
-              <td class="text-muted">SKU</td>
+              <th scope="row" class="fw-normal text-muted">SKU</th>
               <td><code class="bg-light px-2 py-1 rounded">{{ source.sku }}</code></td>
             </tr>
             <tr>
-              <td class="text-muted">Titlu</td>
+              <th scope="row" class="fw-normal text-muted">Titlu</th>
               <td><strong>{{ source.title }}</strong></td>
             </tr>
             <tr>
-              <td class="text-muted">Brand</td>
+              <th scope="row" class="fw-normal text-muted">Brand</th>
               <td>{{ source.brand or '—' }}</td>
             </tr>
             <tr>
-              <td class="text-muted">Pret</td>
+              <th scope="row" class="fw-normal text-muted">Pret</th>
               <td>
                 {% if source.pret %}
                   <strong>{{ "%.2f"|format(source.pret) }} lei</strong>
@@ -69,13 +69,13 @@
             </tr>
             {% if source.descriere %}
             <tr>
-              <td class="text-muted">Descriere</td>
+              <th scope="row" class="fw-normal text-muted">Descriere</th>
               <td><small class="text-muted">{{ source.descriere[:300] }}{% if source.descriere|length > 300 %}...{% endif %}</small></td>
             </tr>
             {% endif %}
             {% if source.asociere %}
             <tr>
-              <td class="text-muted">Asocieri</td>
+              <th scope="row" class="fw-normal text-muted">Asocieri</th>
               <td>
                 {% for aid in source.asociere.split(';') if aid %}
                   <span class="badge bg-success me-1">#{{ aid }}</span>
@@ -109,7 +109,7 @@
                    id="comp-{{ c.internal_code }}" value="{{ c.internal_code }}"
                    {% if not selected_competitors or c.internal_code in selected_competitors %}checked{% endif %}>
             <label class="form-check-label small" for="comp-{{ c.internal_code }}">
-              <span class="association-pill" style="font-size:.68rem;">{{ c.internal_code }}</span>
+              <span class="association-pill" style="font-size:0.75rem;">{{ c.internal_code }}</span>
               <span class="text-muted ms-1">{{ c.display_name }}</span>
             </label>
           </div>
@@ -211,7 +211,7 @@
         <label class="small fw-bold text-muted mb-0" style="white-space:nowrap;">
           <i class="fas fa-book me-1"></i>Biblioteca:
         </label>
-        <select class="form-select form-select-sm" id="prompt-lib-sel" style="max-width:260px;">
+        <select aria-label="Biblioteca de prompturi" class="form-select form-select-sm" id="prompt-lib-sel" style="max-width:260px;">
           <option value="">-- selecteaza prompt --</option>
         </select>
         <button class="btn btn-sm btn-soft btn-pill py-0 px-2" onclick="applyLibraryPrompt()">
@@ -220,8 +220,8 @@
         <small class="text-muted" id="lib-prompt-desc"></small>
       </div>
       <div class="card-body p-2">
-        <textarea id="prompt-editor" class="form-control font-monospace"
-                  style="min-height:300px; font-size:0.8rem; resize:vertical;">{{ prompt }}</textarea>
+        <textarea aria-label="Editor de prompt" id="prompt-editor" class="form-control font-monospace"
+                  style="min-height:300px; resize:vertical;">{{ prompt }}</textarea>
       </div>
       <div class="card-footer bg-light d-flex align-items-center justify-content-between">
         <small class="text-muted">

@@ -25,10 +25,31 @@ class CompetitorProduct(db.Model):
     pret_preluat_asociat_id = db.Column(db.Integer, nullable=True)  # id-ul exact al produsului asociat sursa
     categorie = db.Column(db.String(120), nullable=True, index=True)
     imported_at = db.Column(db.DateTime, nullable=True, index=True)
+    image_url = db.Column(db.Text, nullable=True)  # adresa imaginii produsului, culeasă la scanare
+    # Date de produs pentru comparare (DP1): se completează la scanare; goale = nepreluate încă.
+    moneda = db.Column(db.String(8), nullable=True)           # RON, EUR…; gol = RON (decizia proprietarului)
+    pret_vechi = db.Column(db.Float, nullable=True)           # prețul barat / înainte de reducere
+    unitate = db.Column(db.String(30), nullable=True)         # buc, m, kg, set…
+    disponibilitate = db.Column(db.String(20), nullable=True)  # in_stock, out_of_stock, preorder, backorder, discontinued
+    gtin = db.Column(db.String(32), nullable=True, index=True)
+    mpn = db.Column(db.String(80), nullable=True)
+    specificatii = db.Column(db.Text, nullable=True)          # JSON: {"Putere": "750 W", …}
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     updated_at = db.Column(
         db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False
     )
+
+    def specificatii_dict(self):
+        """Specificațiile ca dicționar; un JSON stricat dă dicționar gol, nu o eroare de afișare."""
+        import json
+
+        if not self.specificatii:
+            return {}
+        try:
+            value = json.loads(self.specificatii)
+        except ValueError:
+            return {}
+        return value if isinstance(value, dict) else {}
 
     def as_dict(self):
         return {
@@ -42,6 +63,14 @@ class CompetitorProduct(db.Model):
             "brand": self.brand,
             "descriere": self.descriere,
             "url": self.url,
+            "image_url": self.image_url,
+            "moneda": self.moneda,
+            "pret_vechi": self.pret_vechi,
+            "unitate": self.unitate,
+            "disponibilitate": self.disponibilitate,
+            "gtin": self.gtin,
+            "mpn": self.mpn,
+            "specificatii": self.specificatii_dict(),
             "asociere": self.asociere or "",
             "imported_at": self.imported_at.isoformat() if self.imported_at else None,
         }

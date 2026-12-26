@@ -36,6 +36,7 @@ SHELL_CSS = STATIC / "css" / "shell.css"
 
 ALLOWED_TOP_LEVEL = {".min-w-0", ".url-link", ".review-form", ".review-actions", ".review-note", ".job-bar-progress", ".job-log"}
 ALLOWED_MEDIA = {
+    "@media (max-width: 1199.98px)",
     "@media (max-width: 991.98px)",
     "@media (max-width: 767.98px)",
     "@media (max-width: 640px)",

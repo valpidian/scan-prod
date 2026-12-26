@@ -10,6 +10,8 @@ class ScrapingJob(db.Model):
     competitor_code = db.Column(db.String(32), index=True, nullable=False)
     status          = db.Column(db.String(20), nullable=False, default="running")
     # running / done / stopped / error
+    mode            = db.Column(db.String(20), nullable=False, default="full", server_default="full")
+    # full = scanare completă; images = doar imaginile produselor deja scanate
     stop_requested  = db.Column(db.Boolean, nullable=False, default=False)
     total           = db.Column(db.Integer, default=0)
     inserted        = db.Column(db.Integer, default=0)
@@ -32,6 +34,7 @@ class ScrapingJob(db.Model):
         return {
             "job_id":     self.job_id,
             "status":     self.status,
+            "mode":       self.mode,
             "total":      self.total,
             "inserted":   self.inserted,
             "updated":    self.updated,

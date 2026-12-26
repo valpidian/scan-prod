@@ -120,9 +120,9 @@
     box-shadow: var(--shadow-lg);
   }
 
-  /* Navigația Setărilor: ținte tactile (settings.css se încarcă după acest fișier: selector mai specific) */
-  .settings-shell .settings-nav a {
-    min-height: var(--touch-min);
+  /* Sub 992 px bara de sus e lipită: meniul secțiunilor se oprește sub ea */
+  .settings-shell .settings-nav {
+    top: calc(var(--topbar-h) + var(--safe-top) + var(--sp-2));
   }
 
   /* Insigne care sunt legături (contoare de stare): țintă tactilă întreagă */
@@ -177,6 +177,11 @@
     max-width: calc(100vw - 9rem);
   }
 
+  /* Eticheta „admin” ocupă loc degeaba pe telefon: pagina e oricum doar pentru administrator */
+  .settings-shell .settings-nav-badge {
+    display: none;
+  }
+
   /* Setări: valorile nu mai sunt strivite lângă etichete (settings.css se încarcă după acest fișier: selectori mai specifici) */
   .settings-shell .settings-kv {
     grid-template-columns: minmax(0, 1fr);
@@ -192,5 +197,53 @@
     flex: 1 1 12rem;
     min-width: 0;
     overflow-wrap: anywhere;
+  }
+}
+
+/* Setări pe tabletă în peisaj (992–1199 px): bara laterală a aplicației (280 px) + meniul Setărilor (250 px) lăsau conținutului
+   ~450 px; de aceea meniul secțiunilor devine bandă începând de la 1199,98 px, nu doar pe telefon. */
+@media (max-width: 1199.98px) {
+  /* Navigația Setărilor (meniu din conținut): bandă de „pastile” care derulează lateral, lipită sub bara de sus,
+     ca să se poată schimba secțiunea de oriunde din pagină (settings.css se încarcă după acest fișier: selectori mai specifici) */
+  .settings-shell {
+    gap: var(--sp-3);
+  }
+
+  .settings-shell .settings-nav {
+    position: sticky;
+    top: var(--sp-2);
+    z-index: 5;
+    flex-wrap: nowrap;
+    gap: var(--sp-2);
+    padding: var(--sp-2);
+    margin-inline: calc(var(--sp-1) * -1);
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    border-radius: var(--radius-md);
+  }
+
+  .settings-shell .settings-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .settings-shell .settings-nav-title {
+    display: none;
+  }
+
+  .settings-shell .settings-nav a {
+    flex: 0 0 auto;
+    min-height: var(--touch-min);
+    white-space: nowrap;
+    scroll-snap-align: center;
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius-pill);
+    padding-inline: var(--sp-4);
+  }
+
+  .settings-shell .settings-nav a.is-active {
+    border-color: currentColor;
   }
 }

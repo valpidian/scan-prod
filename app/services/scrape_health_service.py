@@ -47,7 +47,7 @@ def source_health(codes, now=None):
         elif status == "pending":
             health[code]["url_pending"] = count
 
-    latest = db.session.query(func.max(ScrapingJob.id)).filter(ScrapingJob.competitor_code.in_(list(health))) \
+    latest = db.session.query(func.max(ScrapingJob.id)).filter(ScrapingJob.competitor_code.in_(list(health)), ScrapingJob.mode.notin_(("images", "fields"))) \
         .group_by(ScrapingJob.competitor_code)
     for job in ScrapingJob.query.filter(ScrapingJob.id.in_(latest)):
         health[job.competitor_code].update(last_job_status=job.status, last_job_at=job.finished_at or job.started_at)

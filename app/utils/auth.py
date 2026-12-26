@@ -27,7 +27,7 @@ ADMIN_PATH_PREFIXES = (
 # /healthz: verificare de disponibilitate pentru monitorizare; nu expune date.
 OPEN_PREFIXES = ("/auth/", "/static/", "/favicon.ico", "/mcp", "/healthz")
 # Resurse de instalare a aplicației (PWA), potrivire exactă: nu conțin date, vezi app/routes/pwa.py.
-OPEN_EXACT_PATHS = ("/manifest.webmanifest", "/sw.js", "/offline")
+OPEN_EXACT_PATHS = ("/manifest.webmanifest", "/sw.js", "/offline", "/favicon.ico")
 
 
 def current_user():

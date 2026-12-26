@@ -18,7 +18,7 @@
             {% if u.id == current_user.id %}{{ u.role }}{% else %}
             <form method="post" action="{{ url_for('settings.users_update', user_id=u.id) }}" class="d-flex gap-1">
               {{ csrf() }}
-              <select name="role" class="form-select form-select-sm" style="max-width:130px;">
+              <select aria-label="Rol pentru {{ u.username }}" name="role" class="form-select form-select-sm" style="max-width:130px;">
                 {% for r in roles %}<option value="{{ r }}" {% if r == u.role %}selected{% endif %}>{{ r }}</option>{% endfor %}
               </select>
               <button class="btn btn-soft btn-sm" type="submit">Salvează</button>
@@ -37,7 +37,7 @@
               {% endif %}
               <form method="post" action="{{ url_for('settings.users_password', user_id=u.id) }}" class="d-flex gap-1">
                 {{ csrf() }}
-                <input type="password" name="password" class="form-control form-control-sm" placeholder="Parolă nouă" minlength="{{ password_min }}" required autocomplete="new-password" style="max-width:150px;">
+                <input aria-label="Parolă nouă pentru {{ u.username }}" type="password" name="password" class="form-control form-control-sm" placeholder="Parolă nouă" minlength="{{ password_min }}" required autocomplete="new-password" style="max-width:150px;">
                 <button class="btn btn-soft btn-sm" type="submit">Setează</button>
               </form>
             </div>

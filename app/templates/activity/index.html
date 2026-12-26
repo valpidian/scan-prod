@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block title %}Activitate | Scan Prod{% endblock %}
+
+{% block content %}
+<div id="activity-page" data-data-url="{{ url_for('activity.data') }}">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div>
+      <h2 class="h4 mb-1">Activitate</h2>
+      <p class="text-muted small mb-0">Ce rulează acum, ce s-a terminat de curând și ce așteaptă o decizie. Se reîmprospătează singură.</p>
+    </div>
+    <span class="small text-muted" id="activity-updated" role="status" aria-live="polite">&nbsp;</span>
+  </div>
+
+  <section class="card mb-4" aria-labelledby="act-active-title">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <span id="act-active-title">Rulează acum</span>
+      <span class="badge bg-secondary" id="act-active-count">0</span>
+    </div>
+    <div class="card-body">
+      <div id="act-active" class="act-list"></div>
+      <p class="text-muted mb-0" id="act-active-empty">Nimic nu rulează în acest moment.
+        Scanările se pornesc din <a href="{{ url_for('scraping.index') }}">Scanare site-uri</a>, descoperirea din
+        <a href="{{ url_for('catalog.discovery') }}">Descoperire</a>.</p>
+    </div>
+  </section>
+
+  <section class="card mb-4" aria-labelledby="act-sources-title">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <span id="act-sources-title">Toate sursele</span>
+      <span class="small text-muted">scanare, produse, prețuri și imagini, pe sursă</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover table-cards align-middle mb-0 act-sources">
+        <thead>
+          <tr>
+            <th>Sursă</th><th>Acum</th><th>Produse</th><th>Cu preț</th><th>Cu imagine</th>
+            <th>URL-uri</th><th>Ultima rulare</th><th>Acțiuni</th>
+          </tr>
+        </thead>
+        <tbody id="act-sources"></tbody>
+      </table>
+    </div>
+    <p class="text-muted m-3 mb-3" id="act-sources-empty" hidden>Nu există nicio sursă. Adaugă una din <a href="{{ url_for('competitors.index') }}">Competitori</a>.</p>
+  </section>
+
+  <section class="card mb-4" aria-labelledby="act-coverage-title">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <span id="act-coverage-title">Completitudinea datelor</span>
+      <span class="small text-muted">cât din produsele fiecărei surse are câmpul completat</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover table-cards align-middle mb-0 act-sources">
+        <thead>
+          <tr>
+            <th>Sursă</th><th>Preț</th><th>Descriere</th><th>Categorie</th><th>Imagine</th>
+            <th>Unitate</th><th>Stoc</th><th>GTIN</th><th>Specificații</th>
+          </tr>
+        </thead>
+        <tbody id="act-coverage"></tbody>
+      </table>
+    </div>
+    <p class="small text-muted m-3 mb-3">Un câmp gol înseamnă că scanarea nu l-a găsit sau nu a rulat încă după adăugarea lui.
+      Moneda lipsă se consideră RON.</p>
+  </section>
+
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <section class="card h-100" aria-labelledby="act-attention-title">
+        <div class="card-header" id="act-attention-title">Necesită atenție</div>
+        <div class="card-body">
+          <ul class="act-attention list-unstyled mb-0" id="act-attention"></ul>
+          <p class="text-muted mb-0" id="act-attention-empty" hidden>Nu e nimic în așteptare.</p>
+        </div>
+      </section>
+    </div>
+    <div class="col-lg-5">
+      <section class="card h-100" aria-labelledby="act-recent-title">
+        <div class="card-header" id="act-recent-title">Terminate recent</div>
+        <div class="card-body">
+          <ul class="act-recent list-unstyled mb-0" id="act-recent"></ul>
+          <p class="text-muted mb-0" id="act-recent-empty" hidden>Încă nu s-a rulat nimic.</p>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script type="application/json" id="activity-initial">{{ snapshot|tojson }}</script>
+</div>
+{% endblock %}

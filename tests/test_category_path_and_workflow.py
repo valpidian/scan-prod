@@ -207,10 +207,11 @@ class WorkflowSidebarTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(client.get(path).status_code, 200)
 
-    def test_ai_step_is_guidance_without_link(self):
+    def test_ai_step_is_active_and_leads_to_the_product_list(self):
         html = self._client().get("/").get_data(as_text=True)
-        self.assertNotIn('href="/products/ai-batch"', html)
-        self.assertIn("Din pasul 5: selectezi produse", html)
+        self.assertNotIn('href="/products/ai-batch"', html)  # pagina cere produse deja bifate
+        self.assertIn("Din Produse: bifezi produse", html)
+        self.assertRegex(html, r'<a class="workflow-step-card[^"]*" href="/products/" title="Asociere cu AI')
 
     def test_planned_steps_are_marked_without_link(self):
         html = self._client().get("/").get_data(as_text=True)

@@ -10,7 +10,7 @@
       <div class="mb-3">
         <label class="form-label">Competitor intern</label>
         {% if competitors %}
-          <select name="competitor_code" class="form-select" required>
+          <select aria-label="Competitor intern" name="competitor_code" class="form-select" required>
             <option value="">Alege codul intern</option>
             {% for competitor in competitors %}
               <option value="{{ competitor.internal_code }}">

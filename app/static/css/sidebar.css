@@ -11,7 +11,7 @@
 .app-sidebar .sidebar-card,
 .app-sidebar .sidebar-footer-card { padding: 12px; border-radius: 16px; }
 .app-sidebar .workflow-sidebar { gap: 3px; }
-.app-sidebar .workflow-phase-label { margin: 8px 0 2px 4px; font-size: 0.66rem; }
+.app-sidebar .workflow-phase-label { margin: 8px 0 2px 4px; font-size: 0.75rem; }
 .app-sidebar .workflow-phase-label:first-child { margin-top: 0; }
 .app-sidebar .workflow-step-card {
   align-items: center;
@@ -23,7 +23,7 @@
 .app-sidebar .workflow-step-number {
   width: 22px;
   height: 22px;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
 }
 .app-sidebar .workflow-step-body { flex: 1 1 auto; min-width: 0; gap: 0; }
@@ -35,6 +35,79 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.app-sidebar .workflow-step-planned-badge { margin: 0; padding: 0 6px; font-size: 0.62rem; flex: 0 0 auto; }
+.app-sidebar .workflow-step-planned-badge { margin: 0; padding: 0 6px; font-size: 0.75rem; flex: 0 0 auto; }
 .app-sidebar .workflow-next-tag { margin: 0; font-size: 0.8rem; color: #93c5fd; flex: 0 0 auto; }
-.app-sidebar .workflow-step-state { min-width: 1.25rem; height: 1.25rem; font-size: 0.65rem; margin-left: 0; }
+.app-sidebar .workflow-step-state { min-width: 1.25rem; height: 1.25rem; font-size: 0.75rem; margin-left: 0; }
+
+/* Sigla aplicației, sus în meniu (pe telefon/tabletă numele stă în antetul sertarului) */
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 4px 2px;
+  color: #fff;
+  text-decoration: none;
+}
+.sidebar-brand img { flex: 0 0 auto; border-radius: 8px; }
+.sidebar-brand span { display: flex; flex-direction: column; min-width: 0; font-weight: 700; font-size: 1.05rem; line-height: 1.15; }
+.sidebar-brand small { font-weight: 400; font-size: 0.75rem; color: rgba(238, 244, 255, 0.7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* „Stare sistem”: o singură linie, cu legăturile închise implicit */
+.app-sidebar .sidebar-system { padding: 8px 12px; }
+.app-sidebar .sidebar-system-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.app-sidebar .sidebar-system-head strong { font-size: 0.85rem; }
+.app-sidebar .sidebar-system-head .small { font-size: 0.75rem; opacity: 0.8; }
+.sidebar-system-dot { width: 10px; height: 10px; border-radius: 50%; background: #34d399; box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.2); flex: 0 0 auto; }
+.sidebar-system-links { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding-top: 8px; }
+.sidebar-system-links a {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  min-height: 1.75rem;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #eef4ff;
+  font-size: 0.8rem;
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sidebar-system-links a:hover { background: rgba(255, 255, 255, 0.14); }
+.sidebar-system-links i { width: 1rem; text-align: center; opacity: 0.85; }
+
+/* Notificări recente în meniu: un rând pentru titlu, cel mult două pentru mesaj, primele patru */
+.app-sidebar .notification-list { gap: 6px; }
+.app-sidebar .notification-item { padding: 6px 8px; border-radius: 10px; }
+.app-sidebar .notification-item:nth-child(n+5) { display: none; }
+.app-sidebar .notification-item strong {
+  display: block;
+  font-size: 0.8rem;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.app-sidebar .notification-item .small {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 0.75rem;
+  line-height: 1.3;
+  opacity: 0.85;
+}
+@media (max-width: 991.98px) {
+  .sidebar-brand { display: none; }
+}

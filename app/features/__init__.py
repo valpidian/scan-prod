@@ -1,5 +1,6 @@
 ﻿from flask import Flask
 
+from app.features.activity import bp as activity_bp
 from app.features.auth import bp as auth_bp
 from app.features.ai_association import bp as ai_bp
 from app.features.cleanup import bp as cleanup_bp
@@ -22,6 +23,7 @@ from app.features.site_profiles import bp as site_profiles_bp
 
 def register_features(app: Flask) -> None:
     feature_blueprints = [
+        (activity_bp, "/activity"),
         (auth_bp, "/auth"),
         (competitors_bp, "/competitors"),
         (cleanup_bp, "/cleanup"),

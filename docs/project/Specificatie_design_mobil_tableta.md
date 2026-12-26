@@ -176,7 +176,8 @@ nu ocolește autentificarea. Se evaluează după PWA și rămâne `DEFERRED`.
 | M3 | Ecrane de nivel 1. **FĂCUT 2026-12-23** (vezi §11.3) | verificare pe dispozitive: proprietar |
 | M4 | Ecrane de nivel 2. **FĂCUT 2026-12-23** (vezi §11.4) | verificare pe dispozitive: proprietar |
 | M5 | Ecrane de nivel 3, utilizabile pe mobil. **FĂCUT 2026-12-23** (vezi §11.5) | verificare pe dispozitive: proprietar |
-| M6 | PWA: manifest, service worker, pagină fără conexiune, pictograme, reconectare SSE. **FĂCUT 2026-12-23, fără resursele locale** (vezi §11.6) | resurse locale Bootstrap/Font Awesome: `DEFERRED`, necesită descărcare (acces extern) și fișiere noi; deploy: aprobare |
+| M6 | PWA: manifest, service worker, pagină fără conexiune, pictograme, reconectare SSE. **FĂCUT 2026-12-23**, inclusiv Bootstrap/Font Awesome/Chart.js locale (vezi §11.6) | deploy: aprobare |
+| M8 | Conformitate: WCAG 2.2 A/AA și criteriile mobile din SMO Manager, verificate în browser pe instanță demo. **FĂCUT 2026-12-23** (vezi §11.7) | verificare pe dispozitive și cu cititor de ecran: proprietar |
 | M7 | Înveliș pentru magazine (TWA/Capacitor) | decizie și conturi ale proprietarului; `DEFERRED` |
 
 ### 11.1. Ce s-a făcut la M1 și ce diferă de §5
@@ -312,13 +313,71 @@ merge înaintea lui. De la M0 încolo, orice pagină nouă trebuie să treacă v
 - **Reconectare:** la revenirea în prim-plan, dacă un job e marcat „în curs” și fluxul SSE e închis fără
   interogare periodică activă, se redeschide fluxul (`visibilitychange` la Configurare scanare). Starea reală
   rămâne în baza de date.
-- **Nu s-a făcut:** găzduirea locală a Bootstrap și Font Awesome (cere descărcare din CDN și fișiere noi în
-  depozit; poartă a proprietarului). Consecință: pagina „fără conexiune” funcționează, dar restul interfeței
-  încă are nevoie de CDN. Deploy-ul pe serverul public: neefectuat; service worker-ul cere HTTPS și
-  `SESSION_COOKIE_SECURE=true`.
-- Teste: `tests/test_pwa.py` (16) — manifest, dimensiunile pictogramelor, metadatele din pagini, antetele
+- **Resurse locale (completare, 2026-12-23, cu acordul proprietarului):** Bootstrap 5.3.3, Font Awesome Free 6.5.0
+  (fonturi `.woff2`) și Chart.js 4.4.3 sunt în `app/static/vendor/` (aceleași versiuni ca înainte pe CDN, descărcate
+  o singură dată; proveniență și licențe în `app/static/vendor/README.md`). `base.html`, `auth/login.html`,
+  `products/list.html` și `products/detail.html` nu mai conțin nicio adresă de CDN. Service worker-ul păstrează
+  aceste fișiere (resurse `/static/`, rețea-întâi cu rezervă din cache), deci aplicația instalată își încarcă
+  stilurile și pictogramele fără internet public. Paginile HTML tot nu se păstrează: fără rețea se arată `/offline`.
+- **Nu s-a făcut:** deploy pe serverul public (service worker-ul cere HTTPS și `SESSION_COOKIE_SECURE=true`).
+- Teste: `tests/test_vendor_local.py` (8: sume de control, fonturi existente, fără adrese de CDN, fișierele se
+  servesc) și `tests/test_pwa.py` (16) — manifest, dimensiunile pictogramelor, metadatele din pagini, antetele
   service worker-ului, comportamentul lui pe simulatoare Node (`tests/sw_harness.js`, 25 de rezultate), scriptul
   de înregistrare, pagina offline fără resurse externe, căile publice exacte, handlerul de reconectare.
+
+### 11.7. Ce s-a făcut la M8 (conformitate, după verificarea în browser)
+
+**De ce.** M0–M6 fuseseră verificate doar prin teste statice. La cererea proprietarului („trebuie verificat… să respecte
+standardele”) și pe baza criteriilor din SMO Manager (`documentatie/06_CRITERII_UI_MOBILE.md`,
+`33_STD_09_UI_UX_ACCESIBILITATE.md`: 320/375/414/tabletă/desktop, WCAG 2.2 A+AA, contrast 4,5:1, ținte 24 px, reflow
+la 320 px, fără depășire orizontală, o singură margine pe telefon) s-a rulat pentru prima dată interfața într-un browser
+real (Chrome headless, Playwright existent în mediul SMO, doar pe `127.0.0.1`, date sintetice din
+`tools/demo_server.py`, bază temporară). Măsurat pe 35 de pagini × 7 lățimi (320, 360, 375, 414, 768, 1024, 1440).
+
+**Ce a ieșit bine (măsurat):** nicio pagină nu depășește orizontal ecranul la nicio lățime; zero erori de consolă și
+zero răspunsuri HTTP ≥ 400; antetul, meniul-sertar și bara de jos se comportă ca în specificație.
+
+**Ce nu respecta standardul (măsurat, înainte de M8) și ce s-a făcut:**
+
+| Constatare | Criteriu | Corecție |
+|---|---|---|
+| `<html lang="en">` pe toate paginile aplicației | WCAG 3.1.1 | `lang="ro"` |
+| Nicio legătură „Sari la conținut”; `<main>` fără țintă | 2.4.1 | `skip-link` + `main#main-content` |
+| Albastrul de accent (`#2f80ed`) ca text: 3,87:1; legături Bootstrap pe fundal gri 4,36:1; subsol 3,99:1; `text-warning` 1,63:1, `text-info` 1,96:1; cod roz 4,06:1; badge alb pe galben 1,63:1; badge „potriviri în așteptare” alb pe alb în Laborator | 1.4.3 | jetoane în `a11y.css`: `--accent-text`, `--text-muted`, culori de legătură, cod, utilitare `text-warning/info`, badge-uri deschise cu text închis |
+| Text de 10,4–11,9 px (51 de declarații în șabloane și CSS) | lizibilitate; propriul prag de 12 px | ridicate la 0,75 rem la sursă; plasă pentru `em` din Bootstrap |
+| Bife, comutatoare, legături singure pe rând de 13–22 px | 2.5.8 | bife 24 px (28 px pe ecran tactil), comutatoare mai late, legături izolate cu înălțime minimă 24 px, `summary` și butonul de închidere ale ghidului 44 px pe ecran tactil |
+| ~45 de câmpuri fără nume accesibil (etichete fără `for`, câmpuri fără etichetă, bife de rând, comutatoarele regulilor, `btn-close` fără `aria-label`) | 1.3.1, 3.3.2, 4.1.2 | `for`/`id` asociate (93 de perechi), `aria-label` unde nu există etichetă vizibilă, cu numele produsului/regulii/utilizatorului |
+| Tabele cheie–valoare fără celule de antet | 1.3.1 | `<th scope="row">` (3 șabloane) |
+| Nu există focus vizibil propriu și nici protecție împotriva barelor fixe | 2.4.7, 2.4.11 | `:focus-visible` 3 px, `scroll-padding` sub bara de sus și deasupra barei de jos |
+| Nu se ține cont de „mișcare redusă” în afară de sertar | preferință de sistem | regulă globală |
+| Pe telefon: pagina în cadre repetate (fundal → suprafață rotunjită → card), 25 px pierduți pe lateral la 320 px; bara „Urmează” ocupa ~160 px cu butonul înghesuit și textul tăiat | SMO 06 §2–§4 | suprafața pe toată lățimea, o singură margine; bara „Urmează” compactă (titlu + închidere, butonul pe tot rândul) |
+
+**Cum e organizat:** un strat final `css/a11y.css`, încărcat după `extra_head` (ca `mobile.css` din SMO); `!important` doar la
+utilitarele Bootstrap care îl folosesc, cu motivul scris (testat). Textul sub 12 px nu mai poate reapărea:
+`tests/test_conformity.py` (15) calculează contrastul din valorile scrise în CSS, verifică `lang`, legătura de salt, un singur
+`<main>`, numele accesibile ale tuturor câmpurilor, linkurilor și butoanelor pe 34 de pagini randate, id-uri unice,
+antete de tabel și lipsa oricărui `font-size` sub 12 px în șabloane, CSS și JS.
+
+**Completare M8 — meniurile din conținut (după observația proprietarului, 2026-12-23).** Pe telefon, meniul secțiunilor din
+Setări (Prezentare, Contul meu, Utilizatori, … Sistem) era un bloc de 9 legături pe rânduri neregulate, ~330 px din primul ecran
+la fiecare pagină de setări; iar la Setări → Domeniu cardurile erau **tăiate la dreapta**. Cauza: o coloană de grilă `1fr`
+(= `minmax(auto, 1fr)`) se lărgea după un text lung (`http://…/mcp`), iar suprafața principală taie conținutul (`overflow: clip`)
+în loc să deruleze, deci nu apărea derulare orizontală și auditul de la prima trecere nu a văzut depășirea (acum auditul
+numără ca „în siguranță” doar containerele care derulează). Corecții: coloane `minmax(0, 1fr)`, containere de text care pot fi
+mai înguste decât conținutul (`min-width: 0`, `overflow-wrap`), select-uri cu `max-width: 100%`, antet cu insigne care trec pe rând nou
+(Scanare), iar **meniul Setărilor este acum o bandă de „pastile” pe un singur rând, lipită sub bara de sus, care derulează lateral
+și se centrează singură pe secțiunea activă**; titlul și eticheta „admin” dispar pe telefon; filele „Import CSV / Scraping Web” derulează
+lateral ca cele din Configurare scanare. Teste: `tests/test_content_menus.py` (10; controale negative 10/10 DETECTATE).
+
+**Instrumente (opționale, locale):** `tools/demo_server.py` (instanță cu date inventate, bază temporară, implicit pe
+`127.0.0.1`; portul 5060 e blocat de Chrome) și `tools/ui_audit.py` (măsoară în browser: depășire orizontală, ținte, text,
+câmpuri sub 16 px, nume lipsă, id-uri duplicate, contrast, erori). Playwright nu e dependență a proiectului.
+
+**Rămase (nu s-au putut sau nu s-au vrut automatizate):** focus și ordinea tastaturii în fiecare ecran, cititor de ecran
+(NVDA/TalkBack/VoiceOver), zoom 200 % și spațierea textului, contrastul pe fundaluri cu gradient (măsurătoarea le sare),
+aspectul pe dispozitive reale; textele interfeței au în mare parte diacritice lipsă („spatiu”, „comparatii”, „Cautare”):
+corectura de conținut e separată; pe mobil interfața folosește carduri la tabele (SMO folosește implicit derulare
+orizontală și carduri doar ca excepție testată), aici excepția este documentată și testată (§11.3–§11.5).
 
 ## 12. Decizii
 
@@ -335,7 +394,7 @@ merge înaintea lui. De la M0 încolo, orice pagină nouă trebuie să treacă v
 1. Dispozitivele de verificare (modelele de telefon și de tabletă și orientarea tabletei), necesare pentru
    lista de control de la §10.
 2. Cele patru destinații din bara de jos (propus: Acasă/Ghid, Produse, Scanare, Descoperire).
-3. Bootstrap și Font Awesome găzduite local (propus: da; M6 s-a făcut fără, `DEFERRED` până la aprobare).
+3. ~~Bootstrap și Font Awesome găzduite local~~ — **decis și făcut 2026-12-23** (§11.6).
 4. Distribuirea: doar PWA (propus pentru început) sau și magazine de aplicații (M7, `DEFERRED`).
 5. Funcții offline: propus niciuna (§8).
 

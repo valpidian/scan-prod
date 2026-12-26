@@ -1,12 +1,18 @@
 {% set current_endpoint = request.endpoint or '' %}
 <div class="sidebar-panel">
 
+  <a class="sidebar-brand" href="{{ url_for('dashboard.index') }}" aria-label="Scan Prod, pagina de start">
+    <img src="{{ url_for('static', filename='img/favicon.svg') }}" alt="" width="32" height="32">
+    <span>Scan Prod<small>scanare și comparare de prețuri</small></span>
+  </a>
+
   <!-- Doar pe telefon și tabletă (sertar): titlu, închidere, acces rapid -->
   <div class="drawer-head">
     <strong>Scan Prod</strong>
     <button type="button" class="m-iconbtn" data-shell-close aria-label="Închide meniul"><i class="fas fa-times" aria-hidden="true"></i></button>
   </div>
   <nav class="drawer-quick" aria-label="Acces rapid">
+    <a href="{{ url_for('activity.index') }}"><i class="fas fa-gauge-high" aria-hidden="true"></i>Activitate</a>
     <a href="{{ url_for('competitors.index') }}"><i class="fas fa-store" aria-hidden="true"></i>Competitori</a>
     <a href="{{ url_for('settings.index') }}"><i class="fas fa-cog" aria-hidden="true"></i>Setări</a>
     <a href="{{ url_for('search.advanced') }}"><i class="fas fa-search" aria-hidden="true"></i>Căutare</a>
@@ -62,7 +68,7 @@
       <h2 class="h6 mb-0">
         Notificari recente
         {% if unread_notifications %}
-          <span class="badge bg-danger ms-1" style="font-size:0.65rem;">{{ unread_notifications }}</span>
+          <span class="badge bg-danger ms-1" style="font-size:0.75rem;">{{ unread_notifications }}</span>
         {% endif %}
       </h2>
       <i class="fas fa-chevron-down sidebar-chevron" id="chevron-notifications"></i>
@@ -78,25 +84,23 @@
   </section>
 
   <!-- Footer -->
-  <section class="sidebar-footer-card">
-    <div class="small text-uppercase">Stare sistem</div>
-    <strong>Local sync activ</strong>
-    <p class="mb-0">Serverul ruleaza in mod de lucru local.</p>
-    <a href="{{ url_for('settings.index') }}" class="btn btn-primary btn-pill w-100 mt-3" style="font-size:0.85rem;">
-      <i class="fas fa-cog"></i> Setări
-    </a>
-    <a href="{{ url_for('settings.agents') }}" class="btn btn-soft btn-pill w-100 mt-2" style="font-size:0.85rem;">
-      <i class="fas fa-robot"></i> Agenți AI (MCP)
-    </a>
-    <a href="{{ url_for('ai_association.config') }}" class="btn btn-soft btn-pill w-100 mt-2" style="font-size:0.85rem;">
-      <i class="fas fa-cog"></i> Configurare AI
-    </a>
-    <a href="{{ url_for('search_config.index') }}" class="btn btn-soft btn-pill w-100 mt-2" style="font-size:0.85rem;">
-      <i class="fas fa-sliders-h"></i> Sensibilitate cautare
-    </a>
-    <a href="{{ url_for('ai_association.prompts_list') }}" class="btn btn-soft btn-pill w-100 mt-2" style="font-size:0.85rem;">
-      <i class="fas fa-comment-dots"></i> Prompturi AI
-    </a>
+  <section class="sidebar-footer-card sidebar-system">
+    <button type="button" class="sidebar-system-head" id="head-system" onclick="toggleSection('system')"
+            aria-expanded="false" aria-controls="section-system">
+      <span class="sidebar-system-dot" aria-hidden="true"></span>
+      <span class="flex-grow-1 text-start"><span class="d-block small text-uppercase">Stare sistem</span><strong>Local sync activ</strong></span>
+      <i class="fas fa-chevron-down sidebar-chevron collapsed" id="chevron-system" aria-hidden="true"></i>
+    </button>
+    <div class="sidebar-collapse-body collapsed" id="section-system">
+      <div class="sidebar-system-links">
+        <a href="{{ url_for('activity.index') }}"><i class="fas fa-gauge-high" aria-hidden="true"></i>Activitate</a>
+        <a href="{{ url_for('settings.index') }}"><i class="fas fa-cog" aria-hidden="true"></i>Setări</a>
+        <a href="{{ url_for('settings.agents') }}"><i class="fas fa-robot" aria-hidden="true"></i>Agenți AI</a>
+        <a href="{{ url_for('ai_association.config') }}"><i class="fas fa-brain" aria-hidden="true"></i>Config. AI</a>
+        <a href="{{ url_for('search_config.index') }}"><i class="fas fa-sliders-h" aria-hidden="true"></i>Sensibilitate</a>
+        <a href="{{ url_for('ai_association.prompts_list') }}"><i class="fas fa-comment-dots" aria-hidden="true"></i>Prompturi AI</a>
+      </div>
+    </div>
   </section>
 
 </div>
@@ -131,6 +135,7 @@
 .sidebar-collapse-body.collapsed {
   max-height: 0;
   opacity: 0;
+  visibility: hidden;
 }
 </style>
 
@@ -153,6 +158,8 @@ function toggleSection(id) {
 
   body.classList.toggle('collapsed', !isCollapsed);
   chevron.classList.toggle('collapsed', !isCollapsed);
+  const head = document.getElementById(`head-${id}`);
+  if (head) head.setAttribute('aria-expanded', isCollapsed ? 'true' : 'false');
 
   const state = getSavedState();
   state[id] = !isCollapsed ? 'collapsed' : 'open';
@@ -162,6 +169,12 @@ function toggleSection(id) {
 // Restaureaza starea la incarcare
 document.addEventListener('DOMContentLoaded', function() {
   const state = getSavedState();
+  // „Stare sistem” este închis implicit; se deschide doar dacă a fost lăsat deschis
+  if (state.system === 'open') {
+    document.getElementById('section-system')?.classList.remove('collapsed');
+    document.getElementById('chevron-system')?.classList.remove('collapsed');
+    document.getElementById('head-system')?.setAttribute('aria-expanded', 'true');
+  }
   ['workflow', 'notifications'].forEach(id => {
     if (state[id] === 'collapsed') {
       const body = document.getElementById(`section-${id}`);

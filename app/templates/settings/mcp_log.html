@@ -7,11 +7,11 @@
     <span><i class="fas fa-list me-2"></i><strong>Jurnalul apelurilor MCP</strong> <span class="small text-muted">· ultimele 200 · argumentele nu se salvează</span></span>
     <div class="d-flex flex-wrap gap-2">
       <form method="get" class="d-flex flex-wrap gap-1">
-        <select name="agent" class="form-select form-select-sm">
+        <select aria-label="Filtru agent" name="agent" class="form-select form-select-sm">
           <option value="">toți agenții</option>
           {% for n in agent_names %}<option value="{{ n }}" {% if n == selected_agent %}selected{% endif %}>{{ n }}</option>{% endfor %}
         </select>
-        <select name="errors" class="form-select form-select-sm"><option value="">toate</option><option value="1" {% if only_errors %}selected{% endif %}>doar erori</option></select>
+        <select aria-label="Filtru erori" name="errors" class="form-select form-select-sm"><option value="">toate</option><option value="1" {% if only_errors %}selected{% endif %}>doar erori</option></select>
         <button class="btn btn-soft btn-sm" type="submit">Filtrează</button>
       </form>
       {% if calls %}

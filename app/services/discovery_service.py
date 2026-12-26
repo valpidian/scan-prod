@@ -334,6 +334,7 @@ def _upsert_product(code: str, url: str, result: dict, now: datetime) -> Competi
     product.brand = result.get("brand") or product.brand
     product.descriere = result.get("descriere") or product.descriere
     product.categorie = result.get("categorie") or product.categorie
+    product.image_url = result.get("imagine") or product.image_url
     product.imported_at = now
     db.session.flush()
     return product

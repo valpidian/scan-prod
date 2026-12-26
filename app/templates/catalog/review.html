@@ -21,21 +21,21 @@
 <form method="get" class="card mb-3">
   <div class="card-body row g-2 align-items-end">
     <div class="col-md-3">
-      <label class="form-label small fw-bold">Stare</label>
-      <select name="status" class="form-select form-select-sm">
+      <label class="form-label small fw-bold" for="f-status">Stare</label>
+      <select id="f-status" name="status" class="form-select form-select-sm">
         {% for status in filters.statuses %}<option value="{{ status }}" {% if status == selected.status %}selected{% endif %}>{{ status }}{% if counts.get(status) %} ({{ counts[status] }}){% endif %}</option>{% endfor %}
       </select>
     </div>
     <div class="col-md-4">
-      <label class="form-label small fw-bold">Categorie</label>
-      <select name="category_id" class="form-select form-select-sm">
+      <label class="form-label small fw-bold" for="f-category-id">Categorie</label>
+      <select id="f-category-id" name="category_id" class="form-select form-select-sm">
         <option value="">toate</option>
         {% for category in filters.categories %}<option value="{{ category.id }}" {% if category.id == selected.category_id %}selected{% endif %}>{{ category.path }}</option>{% endfor %}
       </select>
     </div>
     <div class="col-md-3">
-      <label class="form-label small fw-bold">Brand</label>
-      <select name="brand_id" class="form-select form-select-sm">
+      <label class="form-label small fw-bold" for="f-brand-id">Brand</label>
+      <select id="f-brand-id" name="brand_id" class="form-select form-select-sm">
         <option value="">toate</option>
         {% for brand in filters.brands %}<option value="{{ brand.id }}" {% if brand.id == selected.brand_id %}selected{% endif %}>{{ brand.name }}</option>{% endfor %}
       </select>

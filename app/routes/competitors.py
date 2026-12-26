@@ -36,8 +36,23 @@ def index():
             flash(str(exc), "danger")
         return redirect(url_for("competitors.index"))
 
+    from app.services.activity_service import live_by_code
+    from app.services.selector_service import selector_summaries
     competitors = Competitor.query.order_by(Competitor.internal_code.asc()).all()
-    return render_template("competitors/index.html", competitors=competitors)
+    return render_template("competitors/index.html", competitors=competitors,
+                           selectors=selector_summaries(competitors), live=live_by_code())
+
+
+def _sync_price_selector(code, selector):
+    """Selectorul de preț salvat aici ajunge și în „Scanare site-uri”, ca cele două pagini să arate același selector."""
+    from app.models.scraping_config import ScrapingConfig
+    config = ScrapingConfig.query.filter_by(competitor_code=code).first()
+    if config is None:
+        if not selector:
+            return
+        config = ScrapingConfig(competitor_code=code)
+        db.session.add(config)
+    config.sel_pret = selector
 
 
 @bp.route("/<code>", methods=["GET"])
@@ -53,7 +68,9 @@ def detail(code):
         "cu_alerta": CompetitorProduct.query.filter_by(cod_competitor=code).filter(
                          CompetitorProduct.pret_alerta.isnot(None)).count(),
     }
-    return render_template("competitors/detail.html", competitor=competitor, stats=stats)
+    from app.services.selector_service import selector_summary
+    return render_template("competitors/detail.html", competitor=competitor, stats=stats,
+                           selectors=selector_summary(competitor))
 
 
 @bp.route("/<code>/save", methods=["POST"])
@@ -63,6 +80,7 @@ def save(code):
     source_type = (request.form.get("source_type") or competitor.source_type or "competitor").strip().lower()
     competitor.source_type = source_type if source_type in {"own", "competitor"} else "competitor"
     competitor.price_selector = request.form.get("price_selector", "").strip() or None
+    _sync_price_selector(code, competitor.price_selector)
     competitor.is_active      = request.form.get("is_active") == "1"
     db.session.commit()
     flash("Setari salvate.", "success")
@@ -88,6 +106,7 @@ def update_selector(code):
     competitor = Competitor.query.filter_by(internal_code=code).first_or_404()
     data = request.get_json()
     competitor.price_selector = (data.get("selector") or "").strip() or None
+    _sync_price_selector(code, competitor.price_selector)
     db.session.commit()
     return jsonify({"ok": True})
 
@@ -99,14 +118,16 @@ def scrape(code):
     from app.services.scraper_service import scrape_competitor_products
 
     competitor = Competitor.query.filter_by(internal_code=code).first_or_404()
-    if not competitor.price_selector:
+    from app.services.selector_service import effective_price_selector
+    price_selector = effective_price_selector(competitor)
+    if not price_selector:
         return jsonify({"error": "Selectorul CSS nu este configurat pentru acest competitor."}), 400
 
     updated = 0
     errors = 0
     alerte = 0
 
-    for result in scrape_competitor_products(code, competitor.price_selector, delay=0.5):
+    for result in scrape_competitor_products(code, price_selector, delay=0.5):
         product = CompetitorProduct.query.get(result["product_id"])
         if not product:
             continue

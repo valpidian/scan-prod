@@ -28,7 +28,7 @@
     <div class="card-header"><i class="fas fa-sliders-h me-2"></i><strong>Execution settings</strong></div>
     <div class="card-body">
       <div class="mb-3">
-        <label class="edit-label">Concurrency (parallel prompts)</label>
+        <label class="edit-label" for="concurrency">Concurrency (parallel prompts)</label>
         <div class="d-flex align-items-center gap-2">
           <input type="range" class="form-range" id="concurrency" min="1" max="10" value="3" style="flex:1;">
           <span id="concurrency-val" class="badge bg-primary" style="min-width:28px;">3</span>
@@ -36,11 +36,11 @@
         <small class="text-muted">Recommended: 3-5.</small>
       </div>
       <div class="mb-3">
-        <label class="edit-label">Delay between requests (ms)</label>
+        <label class="edit-label" for="delay-ms">Delay between requests (ms)</label>
         <input type="number" class="form-control form-control-sm" id="delay-ms" value="500" min="0" max="5000" step="100">
       </div>
       <div class="mb-0">
-        <label class="edit-label">Association prompt</label>
+        <label class="edit-label" for="prompt-selector">Association prompt</label>
         <select class="form-select form-select-sm mb-2" id="prompt-selector">
           <option value="">-- from AI config --</option>
           {% for prompt in prompts %}

@@ -5,7 +5,7 @@
 {% block content %}
 <div class="card">
   <div class="card-header p-0">
-    <ul class="nav nav-tabs card-header-tabs px-3" style="border-bottom:0;">
+    <ul class="nav nav-tabs tabs-scroll card-header-tabs px-3" style="border-bottom:0;">
       <li class="nav-item">
         <a class="nav-link active" href="{{ url_for('import_export.import_view') }}">
           <i class="fas fa-file-csv me-1"></i>Import CSV
@@ -25,7 +25,7 @@
       <div class="mb-3">
         <label class="form-label">Competitor intern</label>
         {% if competitors %}
-          <select id="competitor_code" name="competitor_code" class="form-select" style="max-width:400px;">
+          <select aria-label="Competitor intern" id="competitor_code" name="competitor_code" class="form-select" style="max-width:400px;">
             <option value="">Alege codul intern</option>
             {% for competitor in competitors %}
               <option value="{{ competitor.internal_code }}">
@@ -40,7 +40,7 @@
         {% endif %}
       </div>
       <div class="mb-3">
-        <label class="form-label">Fisier CSV</label>
+        <label class="form-label" for="csv_file">Fisier CSV</label>
         <input type="file" id="csv_file" class="form-control" accept=".csv" style="max-width:400px;">
         <div id="file-progress" class="d-none mt-2">
           <div class="spinner-border spinner-border-sm" role="status"></div>
@@ -49,7 +49,7 @@
       </div>
       <div class="mb-3">
         <label class="form-label">Categorie implicita <span class="text-muted">(optionala)</span></label>
-        <input type="text" id="default_categorie" class="form-control" style="max-width:400px;"
+        <input aria-label="Categorie implicită (opțională)" type="text" id="default_categorie" class="form-control" style="max-width:400px;"
                placeholder="ex: HVAC, Electronice, Electrocasnice...">
         <small class="text-muted">Aplicata tuturor produselor daca CSV-ul nu are coloana de categorie.</small>
       </div>

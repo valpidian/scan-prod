@@ -19,6 +19,12 @@ class ScrapingConfig(db.Model):
     sel_brand     = db.Column(db.String(512), nullable=True)
     sel_descriere = db.Column(db.String(512), nullable=True)
     sel_categorie = db.Column(db.String(512), nullable=True)
+    sel_imagine   = db.Column(db.String(512), nullable=True)  # opțional: fără el se folosește JSON-LD / og:image
+    # Opționale (DP2): fără ele se folosesc datele structurate ale paginii.
+    sel_unitate      = db.Column(db.String(512), nullable=True)
+    sel_stoc         = db.Column(db.String(512), nullable=True)
+    sel_pret_vechi   = db.Column(db.String(512), nullable=True)
+    sel_specificatii = db.Column(db.String(512), nullable=True)  # container cu rânduri „parametru – valoare”
 
     # Parametri scraping
     delay            = db.Column(db.Float,   nullable=False, default=1.0)
@@ -41,4 +47,9 @@ class ScrapingConfig(db.Model):
             "brand":     self.sel_brand,
             "descriere": self.sel_descriere,
             "categorie": self.sel_categorie,
+            "imagine":   self.sel_imagine,
+            "unitate":      self.sel_unitate,
+            "stoc":         self.sel_stoc,
+            "pret_vechi":   self.sel_pret_vechi,
+            "specificatii": self.sel_specificatii,
         }

@@ -1,0 +1,128 @@
+/*
+ * Strat final de conformitate (M8): WCAG 2.2 A/AA și criteriile mobile preluate din SMO Manager
+ * (documentatie/06_CRITERII_UI_MOBILE.md, 33_STD_09_UI_UX_ACCESIBILITATE.md).
+ * Se încarcă ULTIMUL (după `extra_head`), ca să corecteze valorile din Bootstrap și din fișierele de pagină.
+ * Regulă: aici nu se adaugă aspect nou, ci doar valori care fac interfața conformă:
+ *   contrast >= 4,5:1 (text normal) și 3:1 (text mare, componente), text >= 12 px, ținte >= 24 px
+ *   (44 px pe ecran tactil), focus vizibil și neacoperit, mișcare redusă la cerere.
+ * `!important` apare doar acolo unde Bootstrap îl folosește în utilitare (`.text-*`), cu motivul scris.
+ */
+:root {
+  /* Albastru pentru TEXT (5,0:1 pe alb, 4,8:1 pe fundalul aplicației); `--accent` rămâne pentru suprafețe. */
+  --accent-text: #1a5dc2;
+  --text-muted: #566072;               /* >= 4,6:1 pe toate fundalurile aplicației */
+  --focus-ring: #1a5dc2;
+  --focus-ring-on-dark: #ffffff;
+  --bs-link-color: #0b5ed7;
+  --bs-link-color-rgb: 11, 94, 215;
+  --bs-link-hover-color: #0a4fb5;
+  --bs-link-hover-color-rgb: 10, 79, 181;
+  --bs-code-color: #a3245f;
+}
+
+/* ── Text: culori cu contrast suficient ─────────────────────────────────────────────────────────────────────── */
+.eyebrow,
+.settings-nav-title,
+.sort-header.sort-active { color: var(--accent-text); }
+.app-footer { color: var(--text-muted); }
+.btn-outline-primary { --bs-btn-color: #0b5ed7; --bs-btn-border-color: #0b5ed7; --bs-btn-hover-bg: #0b5ed7; }
+.btn-primary { --bs-btn-bg: #0b5ed7; --bs-btn-border-color: #0b5ed7; --bs-btn-hover-bg: #0a4fb5; --bs-btn-hover-border-color: #0a4fb5; }
+/* Bootstrap definește utilitarele de culoare cu !important; galbenul și cianul lui nu ating 4,5:1 pe alb. */
+.text-warning { color: #8a5a00 !important; }
+.text-info { color: #0c6a7d !important; }
+.alert-success a.fw-bold, .alert-success .alert-link { color: #0a3622; }
+.table .text-warning, .badge.text-warning { color: #8a5a00 !important; }
+
+/* ── Text: mărimea minimă 12 px (0,75 rem) ──────────────────────────────────────────────────────────────────── */
+/* Valorile scrise în fișiere și șabloane au fost ridicate la sursă; aici rămân doar plasele pentru ce vine din
+   Bootstrap (dimensiuni în `em`, care ajungeau sub 12 px în interiorul textului mic). */
+.badge { font-size: max(0.75em, 0.75rem); }
+code, kbd, pre, samp { font-size: max(0.875em, 0.75rem); }
+small, .small { font-size: max(0.875em, 0.75rem); }
+
+/* Câmpurile nu pot depăși lățimea containerului (listă lungă de opțiuni într-un select cu `width: auto`) */
+select, .form-select { max-width: 100%; }
+code { overflow-wrap: anywhere; }
+.row > [class*="col"] { min-width: 0; }
+
+/* ── Ținte de atingere ─────────────────────────────────────────────────────────────────────────────────────── */
+/* WCAG 2.5.8: minimum 24 x 24 px pentru orice control; bifele și comutatoarele erau de 13-20 px. */
+.form-check-input { width: 1.5rem; height: 1.5rem; margin-top: 0; }
+.form-switch .form-check-input { width: 2.75rem; }
+.sort-header { display: inline-block; min-height: 1.5rem; padding-block: 0.25rem; }
+a.small.d-block, .guide-help summary, summary { min-height: 1.5rem; display: block; padding-block: 0.2rem; }
+/* Legături care stau singure pe rând (celule, antete de card, breadcrumb, liste de pași): ținta minimă 24 px. */
+td > a:only-child:not(.btn), th > a:only-child:not(.btn), .card-header > a:not(.btn), .breadcrumb-item > a, h4 > a,
+li > a:only-child:not(.nav-link):not(.btn):not(.dropdown-item):not(.page-link),
+.guide-card-steps a, label > a { display: inline-block; min-height: 1.5rem; padding-block: 0.15rem; }
+td a:not(.btn), th a:not(.btn), .alert a.fw-bold { display: inline-block; min-height: 1.5rem; padding-block: 0.15rem; }
+td > a:only-child, label > a { min-width: 1.5rem; text-align: center; }
+.btn { min-height: 1.5rem; }
+.btn-xs { min-width: 1.75rem; min-height: 1.75rem; }
+a.badge { display: inline-flex; align-items: center; min-height: 1.5rem; }
+input[type="checkbox"]:not(.form-check-input), input[type="radio"]:not(.form-check-input) { width: 1.5rem; height: 1.5rem; }
+.badge.bg-warning, .badge.bg-info { color: #212529 !important; } /* Bootstrap pune text alb pe galben/cian (1,6:1) */
+.guide-bar-close { min-width: 2rem; min-height: 2rem; }
+@media (pointer: coarse) {
+  .form-check-input { width: 1.75rem; height: 1.75rem; }
+  .form-switch .form-check-input { width: 3.25rem; }
+  summary, a.small.d-block { min-height: var(--touch-min, 44px); display: flex; align-items: center; }
+  .guide-bar-close { min-width: var(--touch-min, 44px); min-height: var(--touch-min, 44px); }
+  .sort-header { min-height: var(--touch-min, 44px); display: inline-flex; align-items: center; }
+}
+
+/* ── Focus vizibil și neacoperit (2.4.7, 2.4.11) ───────────────────────────────────────────────────────────── */
+:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.app-sidebar :focus-visible,
+.m-topbar :focus-visible,
+.m-bottombar :focus-visible,
+.guide-bar-close:focus-visible { outline-color: var(--focus-ring-on-dark); }
+.guide-bar-close:focus-visible { outline-color: var(--focus-ring); }
+html { scroll-padding-top: 1rem; }
+@media (max-width: 991.98px) {
+  html { scroll-padding-top: calc(var(--topbar-h, 56px) + var(--safe-top, 0px) + 0.75rem);
+         scroll-padding-bottom: calc(var(--bottombar-h, 56px) + var(--safe-bottom, 0px) + 0.75rem); }
+}
+
+/* ── Salt peste meniu (2.4.1) ──────────────────────────────────────────────────────────────────────────────── */
+.skip-link {
+  position: fixed; left: 0.75rem; top: 0.75rem; z-index: 2000;
+  padding: 0.6rem 1rem; border-radius: var(--radius-sm, 10px);
+  background: #0f172a; color: #fff; font-weight: 600; text-decoration: none;
+  transform: translateY(-200%);
+}
+.skip-link:focus { transform: none; outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 6px #1a5dc2; }
+main:focus { outline: none; }
+
+/* ── Mișcare redusă (2.3.3, preferință de sistem) ──────────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
+                           scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
+}
+
+/* ── Telefon: o singură margine, fără cadre repetate (SMO 06_CRITERII_UI_MOBILE §2–§4) ─────────────────────── */
+@media (max-width: 767.98px) {
+  .app-main { padding: 0 var(--safe-right, 0px) var(--sp-3, 0.75rem) var(--safe-left, 0px); }
+  .app-main-surface { border-radius: 0; border-inline: 0; box-shadow: none; background: var(--surface-strong, #fff); }
+  .workspace { padding-inline: var(--sp-3, 0.75rem); padding-top: var(--sp-3, 0.75rem); }
+  .workspace > .card, .workspace .card { border-radius: var(--radius-md, 16px); }
+  /* Text lung (căi, adrese) într-un rând flex nu mai lărgește pagina: containerul de text poate fi mai îngust decât conținutul */
+  .d-flex > div, .list-group-item > div { min-width: 0; overflow-wrap: anywhere; }
+  .hero-copy .display-6 { font-size: clamp(1.375rem, 6vw, 1.75rem); }
+  .hero-layout { padding: var(--sp-4, 1rem); }
+
+  /* Bara „Urmează”: titlu + închidere pe primul rând, butonul pe toată lățimea pe al doilea. */
+  .guide-bar { padding: var(--sp-3, 0.75rem); margin-bottom: var(--sp-3, 0.75rem); }
+  .guide-bar-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-2, 0.5rem) var(--sp-2, 0.5rem); align-items: start; }
+  .guide-bar-copy { grid-column: 1; grid-row: 1; flex: none; }
+  .guide-bar-actions { display: contents; }
+  .guide-bar-close { grid-column: 2; grid-row: 1; margin: -0.25rem -0.25rem 0 0; }
+  .guide-bar-actions .btn { grid-column: 1 / -1; grid-row: 2; width: 100%; }
+}
+
+/* Badge „potriviri în așteptare”: aici, fiindcă apare în Produse și în Laboratorul de scenarii (acolo, cu textul alb implicit din .badge, era invizibil). */
+.score-pending { background: rgba(255, 193, 7, 0.15); color: #856404; border: 1px solid rgba(255, 193, 7, 0.4); font-weight: 700; text-decoration: none; }
+.score-pending:hover { background: rgba(255, 193, 7, 0.28); color: #533f03; }
+
+/* Butoanele din celulele de acțiuni nu se rup pe două rânduri */
+.cell-actions .btn { white-space: nowrap; }

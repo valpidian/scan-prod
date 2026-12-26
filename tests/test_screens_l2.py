@@ -132,7 +132,8 @@ class Level2Templates(unittest.TestCase):
 
     def test_secondary_filters_have_a_toggle(self):
         html = (TEMPLATES / "products/partials/_filter_bar.html").read_text(encoding="utf-8")
-        self.assertEqual(len(re.findall(r'class="col-md-\d filter-extra"', html)), 4)
+        # 4 filtre secundare vechi + 4 noi (brand, categorie, fără…, scanat înainte de); prețul de la/până la are alt format de coloană
+        self.assertEqual(len(re.findall(r'class="col-md-\d filter-extra"', html)), 8)
         self.assertRegex(html, r'd-md-none" type="button" aria-expanded=')
         self.assertIn("filters-open", html)
 
@@ -240,7 +241,8 @@ class Level2Pages(unittest.TestCase):
     def test_products_filters_and_bulk_bar(self):
         page = self.soup("/products/")
         form = page.find("form", id="filter-form")
-        self.assertEqual(len(form.select(".filter-extra")), 4)
+        # sortare, direcție, pe pagină, status AI + brand, categorie, preț de la/până la, fără…, scanat înainte de
+        self.assertEqual(len(form.select(".filter-extra")), 10)
         self.assertNotIn("filters-open", form["class"])
         toggle = form.find("button", class_="d-md-none")
         self.assertEqual(toggle["aria-expanded"], "false")

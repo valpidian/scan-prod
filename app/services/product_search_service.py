@@ -28,6 +28,52 @@ def _search_cache_set(cache_key, rows):
         _SEARCH_CACHE.popitem(last=False)
 
 
+# Câmpuri după care se poate cere „produsele fără …” (cheia din formular → coloana).
+MISSING_FIELDS = {
+    "pret": "pret", "imagine": "image_url", "descriere": "descriere", "categorie": "categorie", "brand": "brand",
+    "gtin": "gtin", "unitate": "unitate", "stoc": "disponibilitate", "specificatii": "specificatii",
+}
+
+
+def _number(value):
+    try:
+        return float(str(value).replace(",", ".").strip())
+    except (TypeError, ValueError):
+        return None
+
+
+def _apply_comparison_filters(query, filters):
+    """Filtre pentru comparare și completitudine: brand, categorie, interval de preț, câmp lipsă, scanat înainte de.
+
+    Valorile invalide se ignoră (un număr sau o dată greșită nu strică lista)."""
+    from datetime import datetime
+
+    brand = (filters.get("brand") or "").strip()
+    if brand:
+        query = query.filter(CompetitorProduct.brand == brand)
+    category = (filters.get("categorie") or "").strip()
+    if category:
+        query = query.filter(CompetitorProduct.categorie.ilike(f"%{category}%"))
+    price_min, price_max = _number(filters.get("pret_min")), _number(filters.get("pret_max"))
+    if price_min is not None:
+        query = query.filter(CompetitorProduct.pret >= price_min)
+    if price_max is not None:
+        query = query.filter(CompetitorProduct.pret <= price_max)
+    missing = MISSING_FIELDS.get((filters.get("lipsa") or "").strip())
+    if missing:
+        column = getattr(CompetitorProduct, missing)
+        query = query.filter(or_(column.is_(None), column == ""))
+    before = (filters.get("scanat_inainte") or "").strip()
+    if before:
+        try:
+            limit = datetime.strptime(before, "%Y-%m-%d")
+        except ValueError:
+            limit = None
+        if limit is not None:
+            query = query.filter(or_(CompetitorProduct.imported_at.is_(None), CompetitorProduct.imported_at < limit))
+    return query
+
+
 def build_query(filters):
     from app.models.product_association import ProductAssociation
     from app.models.product_match_score import ProductMatchScore
@@ -42,6 +88,8 @@ def build_query(filters):
 
     if competitor:
         query = query.filter_by(cod_competitor=competitor)
+
+    query = _apply_comparison_filters(query, filters)
 
     if ai_status:
         from app.models.ai_association_log import AIAssociationLog

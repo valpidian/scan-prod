@@ -5,11 +5,16 @@ import random
 import requests
 from bs4 import BeautifulSoup
 from datetime import datetime
+from urllib.parse import urljoin
 
 from app.utils.normalizers import normalize_price
 from app.services.brand_resolution_service import resolve_brand
 from app.services.category_path_service import breadcrumb_from_items, resolve_category
 from app.utils.helpers import normalize_text
+from app.services.product_fields_service import (
+    currency_from_text, normalize_availability, normalize_currency, normalize_unit, specs_from_html,
+    specs_from_structured, unit_from_price_text,
+)
 
 _USER_AGENTS = [
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
@@ -79,6 +84,24 @@ def _get(url, timeout=15, user_agent=None, session=None):
     return resp
 
 
+BOT_CHALLENGE_ERROR = "Verificare anti-bot: site-ul nu a returnat pagina produsului (acces blocat pentru acest IP)"
+_BOT_CHALLENGE_TITLES = ("bot verification", "just a moment", "attention required", "verify you are human",
+                         "access denied", "are you a robot", "captcha")
+
+
+def _is_bot_challenge(resp):
+    """Pagina de verificare a unui site (nu produsul): titlu de tip „Bot Verification”, pagină scurtă."""
+    try:
+        text = resp.text
+    except Exception:  # noqa: BLE001
+        return False
+    if not isinstance(text, str) or len(text) > 30000:
+        return False
+    match = re.search(r"<title[^>]*>(.*?)</title>", text[:5000], re.I | re.S)
+    title = match.group(1).strip().lower() if match else ""
+    return any(marker in title for marker in _BOT_CHALLENGE_TITLES)
+
+
 def _get_with_retry(url, timeout=15, max_retries=2, retry_delay=5.0, user_agent=None, session=None):
     """Fetch cu retry automat la erori 429/5xx. Returneaza (resp, duration_ms, error)."""
     last_error = None
@@ -109,6 +132,8 @@ def _get_with_retry(url, timeout=15, max_retries=2, retry_delay=5.0, user_agent=
             if resp.status_code in (404, 410):  # pagină dispărută: a doua cerere nu schimbă nimic
                 return None, duration_ms, f"{resp.status_code} Pagina nu mai există"
             resp.raise_for_status()
+            if _is_bot_challenge(resp):
+                return None, duration_ms, BOT_CHALLENGE_ERROR
             return resp, duration_ms, None
         except requests.exceptions.Timeout:
             duration_ms = int((time.time() - t0) * 1000)
@@ -571,6 +596,82 @@ def _extract(soup, selector, structured=None):
     return None
 
 
+_IMAGE_ATTRS = ("data-zoom-image", "data-large-image", "data-full-url", "data-src", "data-lazy-src",
+                "data-original", "src", "content", "href")
+
+
+def _clean_image_url(value, base_url):
+    """Adresă http(s) absolută, sau None (data:, goală, fără schemă recunoscută)."""
+    if not value or not isinstance(value, str):
+        return None
+    value = value.strip().split(" ")[0]
+    if not value or value.lower().startswith(("data:", "javascript:", "blob:")):
+        return None
+    absolute = urljoin(base_url or "", value)
+    if not absolute.lower().startswith(("http://", "https://")):
+        return None
+    return absolute[:2000]
+
+
+def _image_from_structured(value, base_url):
+    """`image` din JSON-LD/microdata: text, listă sau ImageObject (`url`/`contentUrl`)."""
+    if isinstance(value, (list, tuple)):
+        for entry in value:
+            found = _image_from_structured(entry, base_url)
+            if found:
+                return found
+        return None
+    if isinstance(value, dict):
+        return _clean_image_url(value.get("url") or value.get("contentUrl") or value.get("@id"), base_url)
+    return _clean_image_url(str(value), base_url) if value else None
+
+
+def _image_from_element(el, base_url):
+    """Adresa imaginii dintr-un element: <img>/<source>/<meta>/<a> sau prima <img> dinăuntru."""
+    if el is None:
+        return None
+    if el.name not in ("img", "source", "meta", "a", "link"):
+        inner = el.select_one("img, source")
+        if inner is not None:
+            el = inner
+    for attr in _IMAGE_ATTRS:
+        found = _clean_image_url(el.get(attr), base_url)
+        if found:
+            return found
+    srcset = el.get("srcset") or el.get("data-srcset")
+    if srcset:
+        return _clean_image_url(srcset.split(",")[0].strip().split(" ")[0], base_url)
+    return None
+
+
+def _extract_image(soup, selector, structured, base_url):
+    """Imaginea produsului: selectorul configurat (opțional), apoi JSON-LD/OpenGraph, apoi meta-etichete.
+
+    Un selector care nu dă rezultat nu blochează câmpul: se încearcă automat metadatele paginii.
+    """
+    if selector and isinstance(selector, str):
+        if selector.startswith("jsonld:"):
+            found = (structured or {}).get("imagine")
+            if found:
+                return found
+        else:
+            try:
+                found = _image_from_element(soup.select_one(selector), base_url)
+            except Exception:
+                found = None
+            if found:
+                return found
+    found = (structured or {}).get("imagine")
+    if found:
+        return found
+    for meta in ("meta[property='og:image']", "meta[property='og:image:secure_url']",
+                 "meta[name='twitter:image']", "meta[itemprop='image']", "link[rel='image_src']"):
+        found = _image_from_element(soup.select_one(meta), base_url)
+        if found:
+            return found
+    return None
+
+
 def _clean_meta_content(value):
     if value is None:
         return ""
@@ -678,6 +779,50 @@ def scrape_product_page(url, selectors, timeout=15, max_retries=2, retry_delay=5
     return result
 
 
+def scrape_image_only(url, selectors, timeout=15, max_retries=2, retry_delay=5.0, user_agent=None, session=None):
+    """Doar imaginea unei pagini de produs (pentru produsele deja scanate); nu atinge prețul, titlul sau alte câmpuri."""
+    resp, duration_ms, error = _get_with_retry(url, timeout=timeout, max_retries=max_retries,
+                                               retry_delay=retry_delay, user_agent=user_agent, session=session)
+    if error or resp is None:
+        return {"url": url, "error": error or "No response", "duration_ms": duration_ms, "imagine": None}
+    try:
+        soup = BeautifulSoup(resp.text, "html.parser")
+        image = _extract_image(soup, (selectors or {}).get("imagine"), _extract_structured(resp.text, url), url)
+    except Exception as exc:  # noqa: BLE001
+        return {"url": url, "error": f"Eroare de analiza ({type(exc).__name__})", "duration_ms": duration_ms, "imagine": None}
+    return {"url": url, "error": None, "duration_ms": duration_ms, "imagine": image}
+
+
+def _extract_comparison_fields(soup, selectors, structured, raw_price):
+    """Moneda, prețul vechi, unitatea, disponibilitatea și specificațiile: selectorul sursei întâi, apoi datele
+    structurate ale paginii, apoi (unitate, monedă) textul prețului. Ce nu se găsește rămâne None."""
+    structured = structured or {}
+    old_raw = _extract(soup, selectors.get("pret_vechi"), structured=structured)
+    old_price = normalize_price(old_raw) if old_raw else None
+    if old_price is None and structured.get("pret_vechi"):
+        old_price = normalize_price(structured["pret_vechi"])
+
+    unit_raw = _extract(soup, selectors.get("unitate"), structured=structured)
+    unit = normalize_unit(unit_raw) or normalize_unit(structured.get("unitate")) or unit_from_price_text(raw_price)
+
+    stock_raw = _extract(soup, selectors.get("stoc"), structured=structured)
+    availability = normalize_availability(stock_raw) or normalize_availability(structured.get("disponibilitate"))
+
+    currency = (normalize_currency(structured.get("moneda")) or currency_from_text(raw_price)
+                or currency_from_text(old_raw))
+
+    specs = {}
+    selector = selectors.get("specificatii")
+    if selector and isinstance(selector, str):
+        try:
+            specs = specs_from_html(soup.select_one(selector))
+        except Exception:  # noqa: BLE001 - selector invalid: se folosesc datele structurate
+            specs = {}
+    specs = specs or structured.get("specificatii") or {}
+    return {"moneda": currency, "pret_vechi": old_price, "unitate": unit, "disponibilitate": availability,
+            "specificatii": specs or None}
+
+
 def parse_product_html(html, url, selectors, brand_context=None, soup=None, structured=None):
     """Câmpurile produsului dintr-o pagină deja descărcată (fără rețea).
 
@@ -692,18 +837,22 @@ def parse_product_html(html, url, selectors, brand_context=None, soup=None, stru
     title = _extract(soup, selectors.get("title"), structured=structured) or ""
     categorie, categorie_sursa = _resolve_page_category(soup, selectors, structured, title)
     brand, brand_sursa = _resolve_page_brand(soup, selectors, structured, title, brand_context)
+    extra = _extract_comparison_fields(soup, selectors, structured, raw_pret)
     return {
         "sku":       normalize_text(sku) if sku else None,
         "title":     normalize_text(title) if title else None,
         "pret":      pret_val,
         "brand":     brand,
         "brand_sursa": brand_sursa,
-        "descriere": normalize_text(_extract(soup, selectors.get("descriere"), structured=structured) or "") or None,
+        "descriere": ((normalize_text(_extract(soup, selectors.get("descriere"), structured=structured) or "")
+                       or normalize_text(structured.get("descriere") or "") or None) or None),
         "categorie": categorie,
         "categorie_sursa": categorie_sursa,
+        "imagine":   _extract_image(soup, selectors.get("imagine"), structured, url),
         "mpn":       structured.get("mpn"),
         "gtin":      structured.get("gtin"),
         "is_product": bool(structured.get("is_product")),
+        **extra,
     }
 
 
@@ -840,6 +989,38 @@ def _flatten_graph(items):
             yield from _flatten_graph(graph)
 
 
+MAX_DESCRIPTION = 4000
+
+
+def _structured_offer_fields(offers, item, found):
+    """Moneda, disponibilitatea, prețul vechi și unitatea dintr-o ofertă schema.org (fiecare doar dacă există)."""
+    from price_parser import Price
+
+    if not isinstance(offers, dict):
+        return
+    currency = normalize_currency(offers.get("priceCurrency"))
+    if currency:
+        found["moneda"] = currency
+    availability = normalize_availability(offers.get("availability"))
+    if availability:
+        found["disponibilitate"] = availability
+    specs = offers.get("priceSpecification")
+    specs = specs if isinstance(specs, list) else [specs] if isinstance(specs, dict) else []
+    current = Price.fromstring(str(offers.get("price") or offers.get("lowPrice") or "")).amount
+    for spec in specs:
+        price_type = str(spec.get("priceType") or "").lower()
+        if any(word in price_type for word in ("listprice", "strikethrough", "msrp", "srp")):
+            old = Price.fromstring(str(spec.get("price") or "")).amount
+            if old and (current is None or old > current):
+                found.setdefault("pret_vechi", str(old))
+        unit = normalize_unit(spec.get("unitCode") or spec.get("unitText"))
+        if unit:
+            found.setdefault("unitate", unit)
+    unit = normalize_unit(offers.get("unitCode") or offers.get("unitText") or item.get("unitText"))
+    if unit:
+        found.setdefault("unitate", unit)
+
+
 def _extract_structured(html, base_url):
     """
     Extrage campuri produs din JSON-LD / microdata / OpenGraph cu extruct.
@@ -880,9 +1061,17 @@ def _extract_structured(html, base_url):
                 if brand_text:
                     found["brand"] = brand_text
             if "description" in item and "descriere" not in found:
-                found["descriere"] = str(item["description"])[:300]
+                found["descriere"] = str(item["description"])[:MAX_DESCRIPTION]
+            if item.get("additionalProperty") and "specificatii" not in found:
+                specs = specs_from_structured(item["additionalProperty"])
+                if specs:
+                    found["specificatii"] = specs
             if "category" in item and "categorie" not in found:
                 found["categorie"] = str(item["category"])
+            if item.get("image") and "imagine" not in found:
+                image = _image_from_structured(item["image"], base_url)
+                if image:
+                    found["imagine"] = image
             offers = item.get("offers") or item.get("Offers")
             if offers and "pret" not in found:
                 if isinstance(offers, list):
@@ -891,17 +1080,80 @@ def _extract_structured(html, base_url):
                 p = Price.fromstring(str(raw))
                 if p.amount:
                     found["pret"] = str(p.amount_text)
+                _structured_offer_fields(offers, item, found)
 
     for item in data.get("opengraph", []):
         props = {p["property"]: p["content"] for p in item.get("properties", [])}
         if "og:title" in props and "title" not in found:
             found["title"] = props["og:title"]
+        og_image = props.get("og:image") or props.get("og:image:secure_url") or props.get("og:image:url")
+        if og_image and "imagine" not in found:
+            image = _clean_image_url(og_image, base_url)
+            if image:
+                found["imagine"] = image
 
     crumbs = breadcrumb_from_items(data.get("json-ld", [])) or breadcrumb_from_items(data.get("microdata", []))
     if crumbs:
         found["breadcrumb"] = crumbs
 
     return found
+
+
+_IMAGE_META_HINTS = (
+    ("og:image", "meta[property='og:image']"),
+    ("og:image:secure_url", "meta[property='og:image:secure_url']"),
+    ("twitter:image", "meta[name='twitter:image']"),
+    ("image_src", "link[rel='image_src']"),
+)
+_IMAGE_CSS_HINTS = (
+    "[itemprop='image']", ".woocommerce-product-gallery__image img", ".product-image img",
+    ".product-gallery img", ".product-images img", ".gallery img", "#image", "#product-image img",
+    ".fotorama__img", "img.product-image-photo", "[class*='product'] img",
+)
+
+
+def _discover_image(soup, structured, base_url):
+    """Candidații pentru imaginea produsului, în formatul celorlalte câmpuri din auto-descoperire."""
+    candidates, seen = [], set()
+    for _name, meta_selector in _IMAGE_META_HINTS:
+        try:
+            image = _image_from_element(soup.select_one(meta_selector), base_url)
+        except Exception:
+            image = None
+        if image and meta_selector not in seen:
+            seen.add(meta_selector)
+            candidates.append({"selector": meta_selector, "preview": image[:150], "score": 100, "source": "metadata"})
+    if structured.get("imagine"):
+        candidates.append({"selector": "jsonld:imagine", "preview": structured["imagine"][:150], "score": 95,
+                           "source": "structured"})
+    for index, hint in enumerate(_IMAGE_CSS_HINTS):
+        try:
+            elements = soup.select(hint)
+        except Exception:
+            continue
+        for el in elements[:2]:
+            image = _image_from_element(el, base_url)
+            if not image:
+                continue
+            selector = _css_selector_for(el)
+            try:
+                if not soup.select_one(selector):
+                    selector = hint
+            except Exception:
+                selector = hint
+            if selector in seen:
+                continue
+            seen.add(selector)
+            candidates.append({"selector": selector, "preview": image[:150], "score": max(10, 85 - index * 7),
+                               "source": "css"})
+    candidates.sort(key=lambda item: -item["score"])
+    return {
+        "source": candidates[0]["source"] if candidates else "not_found",
+        "value": candidates[0]["preview"] if candidates else None,
+        "selector": candidates[0]["selector"] if candidates else None,
+        "candidates": candidates[:5],
+        "metadata_debug": [],
+    }
 
 
 def auto_discover_selectors(url, timeout=15, user_agent=None, session=None):
@@ -1079,6 +1331,7 @@ def auto_discover_selectors(url, timeout=15, user_agent=None, session=None):
             "metadata_debug": metadata_debug.get(field, []),
         }
 
+    results["imagine"] = _discover_image(soup, structured, url)
     results["debug"] = response_debug
     return results
 
