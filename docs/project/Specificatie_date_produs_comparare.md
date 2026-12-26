@@ -121,3 +121,10 @@ DP4 se poate face în paralel cu DP2, fiindcă lucrează pe câmpurile existente
 5. **Moneda și TVA**: toate sursele în RON? Prețurile sunt cu TVA inclus pe toate?
 6. **Blocajele de sursă**: CMP001 (verificare anti-bot pentru IP-ul serverului) și CMP004 (certificat expirat) au nevoie de acțiune la site-urile respective.
 7. **Aprobarea migrării** DP1 pe baza de date de pe serverul dedicat (cu copie de rezervă), după ce se confirmă lista de câmpuri.
+
+## 8. Pilot „completează câmpurile goale” pe CMP002 (2026-12-26)
+
+- Trecerea 1 (fără selectori noi): 644 URL-uri, 639 produse completate, 0 erori, ~15 minute. Imagine 100%, preț 100%, monedă 99%, disponibilitate 99%. Imaginile sunt pe serie de produs (146 distincte; una apare la 74 de pompe Pedrollo 4SR), nu logo.
+- Trecerea 2 (selector `specificatii` = `#tab-specification`, salvat în configurarea sursei): 573 produse completate, 71 fără tabel de specificații (accesorii), 0 erori. Pe un eșantion de 30: 26 cu specificații (în medie 8,3 parametri), toate cu descriere.
+- Rămân goale pe CMP002: categorie (breadcrumb-ul are doar produsul; se ia din paginile de listare, DP5), unitate (se stabilește pe categorie), GTIN/MPN (site-ul nu le publică).
+- Pentru DP6: numele parametrilor conțin unitatea („Putere (kw)”, „Debit maxim (l/min)”) și diferă între surse; compararea cere normalizarea numelor și a valorilor.
